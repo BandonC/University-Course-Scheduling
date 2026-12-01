@@ -4,7 +4,8 @@ import os
 import tempfile
 import unittest
 
-from src.instances import load_course_data
+from src.instances import build_term, load_course_data
+from src.model import Block, Placement
 
 DATA_PATH = os.path.join(
     os.path.dirname(__file__), "..", "data", "western_courses.json"
@@ -184,6 +185,203 @@ class LoadCourseDataTest(unittest.TestCase):
         course_data = _valid_course_data()
         del course_data["full_year"]
         self._assert_rejected(course_data, "missing 'full_year'")
+
+
+class BuildTermTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.course_data = load_course_data(DATA_PATH)
+        cls.fall = build_term(cls.course_data, "Fall 2025", 1000)
+        cls.winter = build_term(cls.course_data, "Winter 2026", 1000)
+
+    @staticmethod
+    def _blocks(instance):
+        return [
+            block
+            for course in instance.courses
+            for section in course.sections
+            for block in section.blocks
+        ]
+
+    @staticmethod
+    def _course(instance, code):
+        return next(course for course in instance.courses if course.code == code)
+
+    @staticmethod
+    def _stream(instance, stream_id):
+        return next(s for s in instance.streams if s.stream_id == stream_id)
+
+    def test_base_block_counts(self):
+        self.assertEqual(len(self._blocks(self.fall)), 65)
+        self.assertEqual(len(self._blocks(self.winter)), 64)
+
+    def test_base_instructor_counts(self):
+        self.assertEqual(len(self.fall.instructor_disliked), 20)
+        self.assertEqual(len(self.winter.instructor_disliked), 21)
+
+    def test_base_course_counts(self):
+        self.assertEqual(len(self.fall.courses), 25)
+        self.assertEqual(len(self.winter.courses), 26)
+
+    def test_section_counts_follow_year(self):
+        for course in self.fall.courses + self.winter.courses:
+            expected = 2 if course.year <= 2 else 1
+            self.assertEqual(len(course.sections), expected, course.code)
+
+    def test_separately_listed_sections_take_first_two_instructor_lists(self):
+        cs1027 = self._course(self.winter, "CS1027")
+        self.assertEqual(
+            [section.instructors for section in cs1027.sections],
+            [frozenset({"I04"}), frozenset({"I04"})],
+        )
+        cs2210 = self._course(self.fall, "CS2210")
+        self.assertEqual(
+            [section.instructors for section in cs2210.sections],
+            [frozenset({"I24"}), frozenset({"I01"})],
+        )
+
+    def test_single_listed_instructor_teaches_both_sections(self):
+        cs2210 = self._course(self.winter, "CS2210")
+        self.assertEqual(
+            [section.instructors for section in cs2210.sections],
+            [frozenset({"I14"}), frozenset({"I14"})],
+        )
+
+    def test_co_taught_section_keeps_both_instructors(self):
+        cs1026 = self._course(self.winter, "CS1026")
+        for section in cs1026.sections:
+            self.assertEqual(section.instructors, frozenset({"I06", "I07"}))
+
+    def test_blocks_follow_block_lengths(self):
+        cs3305 = self._course(self.fall, "CS3305")
+        self.assertEqual(
+            cs3305.sections[0].blocks,
+            (
+                Block(course="CS3305", section=1, index=0, length=2),
+                Block(course="CS3305", section=1, index=1, length=1),
+            ),
+        )
+        thesis = self._course(self.fall, "CS4490Z")
+        self.assertEqual(
+            thesis.sections[0].blocks,
+            (Block(course="CS4490Z", section=1, index=0, length=1),),
+        )
+
+    def test_priorities(self):
+        expected = {"core": 3, "option": 2, "elective": 1}
+        for course in self.fall.courses + self.winter.courses:
+            self.assertEqual(course.priority, expected[course.kind], course.code)
+
+    def test_fall_stream_membership(self):
+        streams = {stream.stream_id: stream for stream in self.fall.streams}
+        self.assertEqual(list(streams), ["Y1-A", "Y1-B", "Y2-A", "Y2-B", "Y3", "Y4"])
+        self.assertEqual(streams["Y1-A"].core_sections, (("CS1020", 1), ("CS1026", 1)))
+        self.assertEqual(streams["Y1-B"].core_sections, (("CS1020", 2), ("CS1026", 2)))
+        self.assertEqual(
+            streams["Y1-A"].option_sections, (("CS1027", 1), ("CS1037", 1))
+        )
+        self.assertEqual(
+            streams["Y1-B"].option_sections, (("CS1027", 2), ("CS1037", 2))
+        )
+        y2_codes = ("CS2208", "CS2209", "CS2210", "CS2211", "CS2212", "CS2214")
+        self.assertEqual(
+            streams["Y2-A"].core_sections, tuple((code, 1) for code in y2_codes)
+        )
+        self.assertEqual(
+            streams["Y2-B"].core_sections, tuple((code, 2) for code in y2_codes)
+        )
+        self.assertEqual(
+            streams["Y3"].core_sections,
+            (("CS3305", 1), ("CS3307", 1), ("CS3331", 1), ("CS3342", 1)),
+        )
+        self.assertEqual(streams["Y4"].core_sections, (("CS4490Z", 1),))
+        for stream_id in ("Y2-A", "Y2-B", "Y3", "Y4"):
+            self.assertEqual(streams[stream_id].option_sections, ())
+
+    def test_electives_belong_to_no_stream(self):
+        in_streams = {
+            code
+            for stream in self.fall.streams + self.winter.streams
+            for code, _ in stream.core_sections + stream.option_sections
+        }
+        for course in self.fall.courses + self.winter.courses:
+            if course.kind == "elective":
+                self.assertNotIn(course.code, in_streams)
+
+    def test_winter_year3_stream(self):
+        self.assertEqual(
+            self._stream(self.winter, "Y3").core_sections,
+            (("CS3305", 1), ("CS3307", 1), ("CS3340", 1), ("CS3350", 1)),
+        )
+
+    def test_winter_option_group_contains_only_cs1027(self):
+        self.assertEqual(
+            self._stream(self.winter, "Y1-A").option_sections, (("CS1027", 1),)
+        )
+        self.assertEqual(
+            self._stream(self.winter, "Y1-B").option_sections, (("CS1027", 2),)
+        )
+
+    def test_may_overlap_and_day_starts(self):
+        self.assertEqual(
+            self.fall.may_overlap,
+            frozenset(
+                {
+                    frozenset({"CS1026", "CS1027"}),
+                    frozenset({"CS2210", "CS2212"}),
+                    frozenset({"CS2211", "CS2212"}),
+                }
+            ),
+        )
+        self.assertEqual(
+            self.fall.day_starts,
+            (8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5),
+        )
+
+    def test_disliked_cells_are_one_to_three_daytime_cells(self):
+        for cells in self.fall.instructor_disliked.values():
+            self.assertTrue(1 <= len(cells) <= 3)
+            for day, start in cells:
+                self.assertIn(day, ("Mon", "Tue", "Wed", "Thu", "Fri"))
+                self.assertIn(start, self.fall.day_starts)
+
+    def test_instance_metadata(self):
+        self.assertEqual(self.fall.instance_id, "base-F25-1000")
+        self.assertEqual(self.winter.instance_id, "base-W26-1000")
+        self.assertEqual(self.fall.family, "base")
+        self.assertEqual(self.fall.pinned, {})
+
+    def test_same_seed_gives_identical_instance(self):
+        again = build_term(self.course_data, "Fall 2025", 1000)
+        self.assertEqual(again, self.fall)
+
+    def test_different_seed_changes_only_disliked_cells(self):
+        other = build_term(self.course_data, "Fall 2025", 1001)
+        self.assertNotEqual(other.instructor_disliked, self.fall.instructor_disliked)
+        self.assertEqual(other.courses, self.fall.courses)
+        self.assertEqual(other.streams, self.fall.streams)
+
+    def test_pinned_is_stored_and_copied(self):
+        thesis = Block(course="CS4490Z", section=1, index=0, length=1)
+        pins = {thesis: Placement(day="Mon", start=8.5)}
+        winter = build_term(self.course_data, "Winter 2026", 1000, pinned=pins)
+        self.assertEqual(winter.pinned, pins)
+        pins.clear()
+        self.assertEqual(len(winter.pinned), 1)
+
+    def test_pin_for_unknown_block_rejected(self):
+        block = Block(course="CS1037", section=1, index=0, length=2)
+        with self.assertRaises(ValueError):
+            build_term(
+                self.course_data,
+                "Winter 2026",
+                1000,
+                pinned={block: Placement(day="Mon", start=8.5)},
+            )
+
+    def test_unknown_term_rejected(self):
+        with self.assertRaises(ValueError):
+            build_term(self.course_data, "Spring 2026", 1000)
 
 
 if __name__ == "__main__":
