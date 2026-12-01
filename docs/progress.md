@@ -14,7 +14,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.8 | Solver B (`mrv`) | done | A-B agreement now checked by the three-way test from R1.9; runs ending in LIMIT at 20,000 nodes are skipped |
 | R1.9 | Solver C (`mrv_fc`) | done | Base Fall and Winter SOLVED (65 and 66 nodes). A value whose pruning empties a domain is undone without counting a node or backtrack, as with H4 failures. A, B and C agreement is one test in MrvFcSolverTest |
 | R1.10 | `value_order_seed` | done | One random.Random(value_order_seed) shuffles each block's values in (course, section, block index) order; applies to all three solvers. Callers pass seed * 1000 + r (8.7) |
-| R1.11 | `penalty.score` | todo | |
+| R1.11 | `penalty.score` | done | `PenaltyBreakdown` is a frozen dataclass in penalty.py (not model.py). Scores partial assignments too, counting only placed blocks |
 | R1.12 | `local_search.hill_climb` | todo | |
 | R1.13 | Hill climbing speed | todo | |
 | R1.14 | `instances.congested_variant` | todo | |
