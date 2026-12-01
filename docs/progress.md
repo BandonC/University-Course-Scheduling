@@ -10,10 +10,10 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.4 | `instances.domain` | done | Value order: all daytime values, then the five evening values (PROJECT.md 8.2) |
 | R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | done | H2 uses core sections only (option vs core is H4); thesis identified by code CS4490Z |
 | R1.6 | `constraints.option_group_ok` | done | Early failure only once every option section is fully placed and clashes (8.2); a stream with no option sections returns True |
-| R1.7 | Solver A (`basic`) | done | A value counts as a node only after passing the pairwise and H4 checks; `value_order_seed` raises ValueError until R1.10 |
+| R1.7 | Solver A (`basic`) | done | A value counts as a node only after passing the pairwise and H4 checks |
 | R1.8 | Solver B (`mrv`) | done | A-B agreement now checked by the three-way test from R1.9; runs ending in LIMIT at 20,000 nodes are skipped |
 | R1.9 | Solver C (`mrv_fc`) | done | Base Fall and Winter SOLVED (65 and 66 nodes). A value whose pruning empties a domain is undone without counting a node or backtrack, as with H4 failures. A, B and C agreement is one test in MrvFcSolverTest |
-| R1.10 | `value_order_seed` | todo | |
+| R1.10 | `value_order_seed` | done | One random.Random(value_order_seed) shuffles each block's values in (course, section, block index) order; applies to all three solvers. Callers pass seed * 1000 + r (8.7) |
 | R1.11 | `penalty.score` | todo | |
 | R1.12 | `local_search.hill_climb` | todo | |
 | R1.13 | Hill climbing speed | todo | |

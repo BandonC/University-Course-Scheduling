@@ -1,3 +1,4 @@
+import random
 import time
 
 from src.constraints import DIFFERENT_DAY, build_conflicts, option_group_ok, overlaps
@@ -5,7 +6,6 @@ from src.instances import domain
 from src.model import SolverResult
 
 METHODS = ("basic", "mrv", "mrv_fc")
-IMPLEMENTED_METHODS = METHODS
 
 
 class _LimitReached(Exception):
@@ -17,13 +17,11 @@ def solve(
 ) -> SolverResult:
     if method not in METHODS:
         raise ValueError(f"unknown method '{method}', expected one of {METHODS}")
-    if method not in IMPLEMENTED_METHODS:
-        raise ValueError(f"method '{method}' is not implemented yet")
-    if value_order_seed is not None:
-        raise ValueError("value_order_seed is not implemented yet")
 
     started_ns = time.perf_counter_ns()
-    search = _Search(instance, method, max_nodes, max_seconds, started_ns)
+    search = _Search(
+        instance, method, max_nodes, max_seconds, started_ns, value_order_seed
+    )
     try:
         status = "SOLVED" if search.run() else "INFEASIBLE"
     except _LimitReached:
@@ -39,7 +37,15 @@ def solve(
 
 
 class _Search:
-    def __init__(self, instance, method, max_nodes, max_seconds, started_ns):
+    def __init__(
+        self,
+        instance,
+        method,
+        max_nodes,
+        max_seconds,
+        started_ns,
+        value_order_seed=None,
+    ):
         self.instance = instance
         self.method = method
         self.max_nodes = max_nodes
@@ -49,6 +55,15 @@ class _Search:
             self.conflicts, key=lambda b: (b.course, b.section, b.index)
         )
         self.domains = {block: domain(instance, block) for block in self.blocks}
+        if value_order_seed is not None:
+            # One generator shuffles every block's values in the fixed
+            # (course, section, block index) order, so a seed always gives the
+            # same order for every solver (hill climbing restarts, 8.7).
+            rng = random.Random(value_order_seed)
+            for block in self.blocks:
+                values = list(self.domains[block])
+                rng.shuffle(values)
+                self.domains[block] = tuple(values)
         self.option_streams = _option_streams_by_section(instance)
         priority_by_course = {
             course.code: course.priority for course in instance.courses
