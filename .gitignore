@@ -1,0 +1,5 @@
+instructor_ids.json
+*.xlsx
+.env
+__pycache__/
+.venv/

@@ -1,0 +1,572 @@
+{
+  "courses": [
+    {
+      "code": "CS1020",
+      "year": 1,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I17"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 9.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I19"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 9.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS1026",
+      "year": 1,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I18"], ["I04"]],
+          "real_times": [[["Tue", 9.5, 2], ["Thu", 9.5, 1]], [["Tue", 12.5, 2], ["Thu", 13.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I06", "I07"], ["I06", "I07"]],
+          "real_times": [[["Thu", 16.5, 2], ["Tue", 16.5, 1]], [["Thu", 12.5, 2], ["Tue", 12.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS1027",
+      "year": 1,
+      "kind": "option",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I14"]],
+          "real_times": [[["Mon", 15.5, 2], ["Wed", 15.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I04"], ["I04"], ["I24"]],
+          "real_times": [[["Thu", 10.5, 2], ["Tue", 10.5, 1]], [["Tue", 12.5, 2], ["Thu", 12.5, 1]], [["Tue", 15.5, 2], ["Thu", 16.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS1037",
+      "year": 1,
+      "kind": "option",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I09"]],
+          "real_times": [[["Tue", 8.5, 2], ["Thu", 8.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS2208",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I13"]],
+          "real_times": null
+        },
+        "Winter 2026": {
+          "sections": [["I13"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS2209",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I25"]],
+          "real_times": [[["Tue", 9.5, 2], ["Thu", 9.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I05"]],
+          "real_times": [[["Fri", 9.5, 2], ["Wed", 10.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS2210",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I24"], ["I01"]],
+          "real_times": [[["Tue", 15.5, 2], ["Thu", 15.5, 1]], [["Fri", 10.5, 2], ["Wed", 11.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I14"]],
+          "real_times": [[["Mon", 15.5, 2], ["Wed", 15.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS2211",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I28"], ["I07"]],
+          "real_times": [[["Thu", 10.5, 2], ["Tue", 11.5, 1]], [["Fri", 8.5, 2], ["Tue", 8.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I07"]],
+          "real_times": [[["Fri", 9.5, 2], ["Tue", 9.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS2212",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I18"]],
+          "real_times": [[["Mon", 14.5, 2], ["Wed", 15.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I06"]],
+          "real_times": [[["Tue", 10.5, 2], ["Fri", 11.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS2214",
+      "year": 2,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I08"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 9.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I08"]],
+          "real_times": [[["Wed", 11.5, 2], ["Mon", 11.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3305",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I07"]],
+          "real_times": [[["Wed", 16.5, 2], ["Mon", 16.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I28"]],
+          "real_times": [[["Wed", 11.5, 2], ["Mon", 12.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3307",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I27"]],
+          "real_times": [[["Thu", 9.5, 2], ["Tue", 9.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I18"]],
+          "real_times": [[["Tue", 9.5, 2], ["Thu", 9.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3331",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I12"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS3340",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I11"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS3342",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I12"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS3346",
+      "year": 3,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I29"]],
+          "real_times": [[["Thu", 13.5, 2], ["Tue", 14.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I05"]],
+          "real_times": [[["Mon", 16.5, 2], ["Wed", 16.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3350",
+      "year": 3,
+      "kind": "core",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I07"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 10.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3357",
+      "year": 3,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I30"]],
+          "real_times": [[["Mon", 12.5, 2], ["Thu", 15.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS3377",
+      "year": 3,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I26"]],
+          "real_times": [[["Fri", 10.5, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS3388",
+      "year": 3,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I03"]],
+          "real_times": [[["Mon", 19.0, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4411",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I20"]],
+          "real_times": [[["Tue", 12.5, 2], ["Thu", 12.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4417",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I15"]],
+          "real_times": [[["Thu", 14.5, 2], ["Tue", 15.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4433",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I15"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS4446",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I24"]],
+          "real_times": [[["Fri", 13.5, 2]]]
+        }
+      }
+    },
+    {
+      "code": "CS4451",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I02"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 9.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4452",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I29"]],
+          "real_times": [[["Mon", 9.5, 2], ["Wed", 9.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4453",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I01"]],
+          "real_times": [[["Fri", 10.5, 2], ["Thu", 10.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4458",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I22"]],
+          "real_times": [[["Wed", 15.5, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4459",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I21"]],
+          "real_times": [[["Mon", 12.5, 2], ["Wed", 14.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4463",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I12"]],
+          "real_times": [[["Wed", 16.5, 2]]]
+        }
+      }
+    },
+    {
+      "code": "CS4471",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I23"]],
+          "real_times": [[["Wed", 19.0, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4472",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I14"]],
+          "real_times": [[["Tue", 19.0, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4473",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I23"]],
+          "real_times": [[["Thu", 19.0, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4474",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [3],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I10"]],
+          "real_times": [[["Mon", 14.5, 3]]]
+        }
+      }
+    },
+    {
+      "code": "CS4481",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I13"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS4482",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "default",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I16"]],
+          "real_times": null
+        }
+      }
+    },
+    {
+      "code": "CS4483",
+      "year": 4,
+      "kind": "elective",
+      "block_lengths": [2, 1],
+      "shape_source": "real",
+      "offerings": {
+        "Winter 2026": {
+          "sections": [["I27"]],
+          "real_times": [[["Tue", 13.5, 2], ["Thu", 13.5, 1]]]
+        }
+      }
+    },
+    {
+      "code": "CS4490Z",
+      "year": 4,
+      "kind": "core",
+      "block_lengths": [1],
+      "shape_source": "real",
+      "offerings": {
+        "Fall 2025": {
+          "sections": [["I23"]],
+          "real_times": [[["Mon", 8.5, 1]]]
+        },
+        "Winter 2026": {
+          "sections": [["I23"]],
+          "real_times": [[["Mon", 8.5, 1]]]
+        }
+      }
+    }
+  ],
+  "option_groups": [
+    {
+      "id": "Y1-option",
+      "year": 1,
+      "courses": ["CS1027", "CS1037"]
+    }
+  ],
+  "full_year": ["CS4490Z"],
+  "may_overlap": [
+    {
+      "courses": ["CS1026", "CS1027"],
+      "reason": "prerequisite"
+    },
+    {
+      "courses": ["CS2210", "CS2212"],
+      "reason": "prerequisite"
+    },
+    {
+      "courses": ["CS2211", "CS2212"],
+      "reason": "prerequisite"
+    }
+  ]
+}

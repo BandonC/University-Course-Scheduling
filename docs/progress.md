@@ -1,0 +1,44 @@
+# Progress
+
+Status values and rules are in PROJECT.md section 13.6. Coding sessions update their own rows, and set another role's step to `reopened` to report a problem. Only R3 sets `verified`.
+
+| Step | Work | Status | Notes |
+|---|---|---|---|
+| R1.1 | `model.py` dataclasses | done | Provided with `tests/test_model.py` |
+| R1.2 | `instances.load_course_data` | todo | |
+| R1.3 | `instances.build_term` | todo | |
+| R1.4 | `instances.domain` | todo | |
+| R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | todo | |
+| R1.6 | `constraints.option_group_ok` | todo | |
+| R1.7 | Solver A (`basic`) | todo | |
+| R1.8 | Solver B (`mrv`) | todo | |
+| R1.9 | Solver C (`mrv_fc`) | todo | |
+| R1.10 | `value_order_seed` | todo | |
+| R1.11 | `penalty.score` | todo | |
+| R1.12 | `local_search.hill_climb` | todo | |
+| R1.13 | Hill climbing speed | todo | |
+| R1.14 | `instances.congested_variant` | todo | |
+| R1.15 | `instances.planted_variant` | todo | |
+| R1.16 | Report: data, instances, CSP, solvers, preferences, hill climbing | todo | |
+| R2.1 | `validator.validate` | todo | Needs R1.1 only |
+| R2.2 | `metrics.flexibility` | todo | Needs R1.1 only |
+| R2.3 | `reference.reference_instance` | todo | Needs R1.3, R1.4 |
+| R2.4 | Solver check | todo | Needs R1.9 |
+| R2.5 | Hill climbing and instance check | todo | Needs R1.12, R1.15 |
+| R2.6 | `experiments.py` | todo | E2, E6 need R1.9 and R2.3; E3, E4 need R1.12; E1, E5 need R1.14, R1.15 |
+| R2.7 | `plots.py` | todo | |
+| R2.8 | Spec review of R1 code | todo | Ongoing, never blocks merges |
+| R2.9 | Report: validation, metrics, setup, E4, E6 | todo | |
+| R3.1 | Step checks on a fresh clone | todo | Ongoing |
+| R3.2 | Data spot check | todo | |
+| R3.3 | Timing check | todo | Needs R2.6 |
+| R3.4 | Full runs E1 to E6 | todo | Needs code freeze |
+| R3.5 | Sanity checks | todo | Needs R3.4 |
+| R3.6 | Figure checks | todo | Needs R2.7 and R3.4 |
+| R3.7 | Report: results and failure analysis | todo | |
+| R4.1 | Repository skeleton | done | Provided in the starter repo |
+| R4.2 | Report skeleton | todo | |
+| R4.3 | `docs/` logs | todo | Ongoing |
+| R4.4 | `README.md` | todo | |
+| R4.5 | Reproducibility appendix | todo | |
+| R4.6 | Final report | todo | |
