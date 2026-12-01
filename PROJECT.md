@@ -611,7 +611,15 @@ Each role writes the report subsection for its own work. Steps are listed in bui
 
 ### 13.1 R1: Search
 1. **`src/model.py`:** the dataclasses in section 12.3. Already in the repository with tests in `tests/test_model.py`.
-2. **`instances.load_course_data`:** reads `data/western_courses.json`. *Done when:* malformed data raises `ValueError`. Malformed means a duplicate course code, an unknown course in `option_groups`, `may_overlap` or `full_year`, `block_lengths` not longest first or containing a block over 3 hours, `real_times` that don't match `block_lengths`, or a missing term.
+2. **`instances.load_course_data`:** reads `data/western_courses.json`. *Done when:* malformed data raises `ValueError`, with one failing test per case. Malformed means any of:
+   - a duplicate course code;
+   - an unknown course in `option_groups`, `may_overlap` or `full_year`;
+   - `block_lengths` not longest first, or containing a block over 3 hours;
+   - a term name other than `Fall 2025` or `Winter 2026`;
+   - a course with no offerings, or a term that no course is offered in;
+   - a full-year course not offered in both terms;
+   - an offering with an empty `sections` list;
+   - non-null `real_times` whose length differs from `sections`, or whose blocks don't match `block_lengths`.
 3. **`instances.build_term`:** applies the section rules (3.4), priorities (5), streams and option sections (5.1), `may_overlap`, `day_starts`, disliked cells (S1 in section 7) and `pinned`. *Done when:*
    - base Fall and Winter have 65 and 64 blocks and 20 and 21 instructors;
    - stream membership matches section 5.1;
