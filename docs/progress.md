@@ -10,7 +10,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.4 | `instances.domain` | done | Value order: all daytime values, then the five evening values (PROJECT.md 8.2) |
 | R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | done | H2 uses core sections only (option vs core is H4); thesis identified by code CS4490Z |
 | R1.6 | `constraints.option_group_ok` | done | Early failure only once every option section is fully placed and clashes (8.2); a stream with no option sections returns True |
-| R1.7 | Solver A (`basic`) | todo | |
+| R1.7 | Solver A (`basic`) | done | A value counts as a node only after passing the pairwise and H4 checks; `mrv`, `mrv_fc` and `value_order_seed` raise ValueError until R1.8 to R1.10 |
 | R1.8 | Solver B (`mrv`) | todo | |
 | R1.9 | Solver C (`mrv_fc`) | todo | |
 | R1.10 | `value_order_seed` | todo | |
