@@ -15,7 +15,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.9 | Solver C (`mrv_fc`) | done | Base Fall and Winter SOLVED (65 and 66 nodes). A value whose pruning empties a domain is undone without counting a node or backtrack, as with H4 failures. A, B and C agreement is one test in MrvFcSolverTest |
 | R1.10 | `value_order_seed` | done | One random.Random(value_order_seed) shuffles each block's values in (course, section, block index) order; applies to all three solvers. Callers pass seed * 1000 + r (8.7) |
 | R1.11 | `penalty.score` | done | `PenaltyBreakdown` is a frozen dataclass in penalty.py (not model.py). Scores partial assignments too, counting only placed blocks |
-| R1.12 | `local_search.hill_climb` | todo | |
+| R1.12 | `local_search.hill_climb` | done | `HillClimbResult` (assignment, breakdown, restarts, plus penalty_initial and penalty_final) and `RestartRecord` live in local_search.py. Rescores the whole timetable per move: about 9 s per restart on base Fall, sped up in R1.13 |
 | R1.13 | Hill climbing speed | todo | |
 | R1.14 | `instances.congested_variant` | todo | |
 | R1.15 | `instances.planted_variant` | todo | |
