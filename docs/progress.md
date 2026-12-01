@@ -9,7 +9,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.3 | `instances.build_term` | done | Base instances use split `none`; may_overlap keeps all three pairs in both terms |
 | R1.4 | `instances.domain` | done | Value order: all daytime values, then the five evening values (PROJECT.md 8.2) |
 | R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | done | H2 uses core sections only (option vs core is H4); thesis identified by code CS4490Z |
-| R1.6 | `constraints.option_group_ok` | todo | |
+| R1.6 | `constraints.option_group_ok` | done | Early failure only once every option section is fully placed and clashes (8.2); a stream with no option sections returns True |
 | R1.7 | Solver A (`basic`) | todo | |
 | R1.8 | Solver B (`mrv`) | todo | |
 | R1.9 | Solver C (`mrv_fc`) | todo | |
