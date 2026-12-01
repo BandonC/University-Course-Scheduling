@@ -3,7 +3,8 @@ import os
 import random
 import unittest
 
-from src.instances import build_term, load_course_data
+from src.instances import build_term, load_course_data, planted_variant
+from src.local_search import hill_climb
 from src.model import Block, Course, Instance, Placement, Section, Stream
 from src.solvers import solve
 from src.validator import validate
@@ -461,3 +462,38 @@ class SolverOutputTest(unittest.TestCase):
                     self.assert_returned_timetable_valid(instance, solver_result)
         # Most seeds must solve, or this test validates almost nothing.
         self.assertGreater(solved, 60)
+
+
+class HillClimbAndPlantedOutputTest(unittest.TestCase):
+    # R2.5: hill climbing results and Solver C on planted instances must validate.
+    @classmethod
+    def setUpClass(cls):
+        course_data = load_course_data(DATA_PATH)
+        cls.fall = build_term(course_data, "Fall 2025", 1000)
+        fall_solver_result = solve(cls.fall, "mrv_fc")
+        pinned = {
+            block: placement
+            for block, placement in fall_solver_result.assignment.items()
+            if block.course == THESIS_BLOCK.course
+        }
+        cls.winter = build_term(course_data, "Winter 2026", 1000, pinned=pinned)
+
+    def test_hill_climbing_on_base_terms(self):
+        for instance in (self.fall, self.winter):
+            with self.subTest(term=instance.term):
+                climb = hill_climb(instance, restarts=10, seed=instance.seed)
+                self.assertIsNotNone(climb.assignment)
+                self.assertEqual(validate(instance, climb.assignment), [])
+                self.assertLessEqual(climb.penalty_final, climb.penalty_initial)
+
+    def test_solver_c_on_planted_development_instances(self):
+        for base in (self.fall, self.winter):
+            for seed in range(20):
+                with self.subTest(term=base.term, seed=seed):
+                    planted = planted_variant(base, seed)
+                    if planted is None:
+                        continue
+                    solver_result = solve(planted, "mrv_fc")
+                    # Planted instances are solvable by construction (10.1).
+                    self.assertEqual(solver_result.status, "SOLVED")
+                    self.assertEqual(validate(planted, solver_result.assignment), [])
