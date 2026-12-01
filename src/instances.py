@@ -1,7 +1,15 @@
 import json
+import random
+
+from src.model import Block, Course, Instance, Placement, Section, Stream
 
 TERMS = ("Fall 2025", "Winter 2026")
+TERM_CODES = {"Fall 2025": "F25", "Winter 2026": "W26"}
 MAX_BLOCK_HOURS = 3
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri")
+DAY_STARTS = (8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5)
+PRIORITY = {"core": 3, "option": 2, "elective": 1}
+BASE_SEED = 1000
 
 
 def load_course_data(path) -> dict:
@@ -9,6 +17,124 @@ def load_course_data(path) -> dict:
         course_data = json.load(course_file)
     _check_course_data(course_data)
     return course_data
+
+
+def build_term(course_data, term, seed, pinned=None) -> Instance:
+    if term not in TERMS:
+        raise ValueError(f"unknown term '{term}', expected one of {TERMS}")
+
+    courses = tuple(
+        _build_course(course, course["offerings"][term])
+        for course in course_data["courses"]
+        if term in course["offerings"]
+    )
+    all_blocks = {
+        block
+        for course in courses
+        for section in course.sections
+        for block in section.blocks
+    }
+    pinned = dict(pinned or {})
+    for block in pinned:
+        if block not in all_blocks:
+            raise ValueError(f"pinned block {block} is not in {term}")
+
+    instructors = sorted(
+        {
+            instructor
+            for course in courses
+            for section in course.sections
+            for instructor in section.instructors
+        }
+    )
+    return Instance(
+        instance_id=f"base-{TERM_CODES[term]}-{seed}",
+        family="base",
+        term=term,
+        seed=seed,
+        split="none",
+        courses=courses,
+        streams=_build_streams(course_data, courses),
+        day_starts=DAY_STARTS,
+        may_overlap=frozenset(
+            frozenset(pair["courses"]) for pair in course_data["may_overlap"]
+        ),
+        instructor_disliked=_draw_disliked_cells(instructors, seed),
+        pinned=pinned,
+    )
+
+
+def _section_count(year: int) -> int:
+    return 2 if year <= 2 else 1
+
+
+def _build_course(course: dict, offering: dict) -> Course:
+    listed_sections = offering["sections"]
+    sections = []
+    for number in range(1, _section_count(course["year"]) + 1):
+        # With fewer listed sections than we schedule, the last listed
+        # instructors teach the rest (section 3.4: one instructor teaches both).
+        listed = listed_sections[min(number, len(listed_sections)) - 1]
+        blocks = tuple(
+            Block(course=course["code"], section=number, index=index, length=length)
+            for index, length in enumerate(course["block_lengths"])
+        )
+        sections.append(
+            Section(
+                course=course["code"],
+                number=number,
+                instructors=frozenset(listed),
+                blocks=blocks,
+            )
+        )
+    return Course(
+        code=course["code"],
+        year=course["year"],
+        kind=course["kind"],
+        priority=PRIORITY[course["kind"]],
+        sections=tuple(sections),
+    )
+
+
+def _build_streams(course_data: dict, courses: tuple) -> tuple:
+    option_codes_by_year = {}
+    for option_group in course_data["option_groups"]:
+        option_codes_by_year.setdefault(option_group["year"], set()).update(
+            option_group["courses"]
+        )
+
+    streams = []
+    for year in sorted({course.year for course in courses if course.kind == "core"}):
+        core_codes = [c.code for c in courses if c.year == year and c.kind == "core"]
+        option_codes = [
+            c.code
+            for c in courses
+            if c.kind == "option" and c.code in option_codes_by_year.get(year, ())
+        ]
+        section_count = _section_count(year)
+        for number in range(1, section_count + 1):
+            stream_id = (
+                f"Y{year}" if section_count == 1 else f"Y{year}-{'AB'[number - 1]}"
+            )
+            streams.append(
+                Stream(
+                    stream_id=stream_id,
+                    year=year,
+                    core_sections=tuple((code, number) for code in core_codes),
+                    option_sections=tuple((code, number) for code in option_codes),
+                )
+            )
+    return tuple(streams)
+
+
+def _draw_disliked_cells(instructors: list, seed: int) -> dict:
+    cells = [(day, start) for day in DAYS for start in DAY_STARTS]
+    rng = random.Random(seed)
+    disliked = {}
+    for instructor in instructors:
+        count = rng.randint(1, 3)
+        disliked[instructor] = frozenset(rng.sample(cells, count))
+    return disliked
 
 
 def _check_course_data(course_data: dict) -> None:
