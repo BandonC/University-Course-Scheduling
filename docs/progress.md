@@ -10,9 +10,9 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.4 | `instances.domain` | done | Value order: all daytime values, then the five evening values (PROJECT.md 8.2) |
 | R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | done | H2 uses core sections only (option vs core is H4); thesis identified by code CS4490Z |
 | R1.6 | `constraints.option_group_ok` | done | Early failure only once every option section is fully placed and clashes (8.2); a stream with no option sections returns True |
-| R1.7 | Solver A (`basic`) | reopened | R1: node counting differs from updated PROJECT.md 8.6 (values rejected by H4 are not counted as nodes or backtracks) |
-| R1.8 | Solver B (`mrv`) | reopened | R1: node counting differs from updated PROJECT.md 8.6 (values rejected by H4 are not counted as nodes or backtracks) |
-| R1.9 | Solver C (`mrv_fc`) | reopened | R1: node counting differs from updated PROJECT.md 8.6 (values rejected by H4 or emptying a domain are not counted as nodes or backtracks) |
+| R1.7 | Solver A (`basic`) | done | Node counting follows PROJECT.md 8.6 as updated 2026-12-01: values rejected by H4 count as a node and a backtrack |
+| R1.8 | Solver B (`mrv`) | done | Node counting as in R1.7. A-B agreement checked by the three-way test from R1.9; runs ending in LIMIT at 20,000 nodes are skipped |
+| R1.9 | Solver C (`mrv_fc`) | done | Node counting as in R1.7, and a value that empties a domain also counts as a node and a backtrack. Base Fall and Winter SOLVED |
 | R1.10 | `value_order_seed` | done | One random.Random(value_order_seed) shuffles each block's values in (course, section, block index) order; applies to all three solvers. Callers pass seed * 1000 + r (8.7) |
 | R1.11 | `penalty.score` | done | `PenaltyBreakdown` is a frozen dataclass in penalty.py (not model.py). Scores partial assignments too, counting only placed blocks |
 | R1.12 | `local_search.hill_climb` | done | `HillClimbResult` (assignment, breakdown, restarts, plus penalty_initial and penalty_final) and `RestartRecord` live in local_search.py. |

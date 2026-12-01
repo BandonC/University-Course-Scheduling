@@ -580,6 +580,83 @@ class ValueOrderSeedTest(SolverAssertions):
         self.assertEqual(random.random(), expected)
 
 
+class NodeCountingTest(unittest.TestCase):
+    # Section 8.6: a node is every pairwise-consistent value that is assigned,
+    # even if H4 or forward checking then rejects it; that undo is a backtrack.
+
+    def test_value_rejected_by_h4_is_a_node_and_a_backtrack(self):
+        # With one start a day, CS1027 at Mon 8:30 clashes with the core and
+        # breaks H4; Tue 8:30 works. Every solver takes CS1020 first.
+        instance = _instance(
+            [
+                _course("CS1020", "core", [["I01"]], block_lengths=(1,)),
+                _course("CS1027", "option", [["I02"]], block_lengths=(1,)),
+            ],
+            [Stream("Y1-A", 1, (("CS1020", 1),), (("CS1027", 1),))],
+            day_starts=(8.5,),
+        )
+        for method in ("basic", "mrv", "mrv_fc"):
+            solver_result = solve(instance, method)
+            self.assertEqual(solver_result.status, "SOLVED", method)
+            self.assertEqual(
+                (solver_result.nodes, solver_result.backtracks), (3, 1), method
+            )
+            self.assertEqual(
+                solver_result.assignment[Block("CS1027", 1, 0, 1)],
+                Placement("Tue", 8.5),
+            )
+
+    def test_value_that_empties_a_domain_is_a_node_and_a_backtrack(self):
+        # Three blocks share I01. Placing CS3400 leaves CS3401 and CS3402 one
+        # value each, both Tue; placing CS3401 then empties CS3402.
+        instance = _single_instructor_instance(3, day_starts=(8.5,))
+        search = _Search(instance, "mrv_fc", 1_000_000, 10.0, time.perf_counter_ns())
+        mon, tue = Placement("Mon", 8.5), Placement("Tue", 8.5)
+        search.current[Block("CS3400", 1, 0, 1)] = {mon}
+        search.current[Block("CS3401", 1, 0, 1)] = {mon, tue}
+        search.current[Block("CS3402", 1, 0, 1)] = {mon, tue}
+        self.assertFalse(search.run())
+        # CS3400 Mon (node), CS3401 Tue (node, wipe-out undone: backtrack),
+        # then CS3400 is undone (backtrack).
+        self.assertEqual((search.nodes, search.backtracks), (2, 2))
+
+    def test_pairwise_inconsistent_values_are_not_nodes(self):
+        # CS3401 skips Mon (taken by CS3400, same instructor) without a node.
+        instance = _single_instructor_instance(2, day_starts=(8.5,))
+        for method in ("basic", "mrv"):
+            solver_result = solve(instance, method)
+            self.assertEqual(
+                (solver_result.nodes, solver_result.backtracks), (2, 0), method
+            )
+
+    def test_counts_repeat_exactly_on_base_terms(self):
+        course_data = load_course_data(DATA_PATH)
+        for term in ("Fall 2025", "Winter 2026"):
+            instance = build_term(course_data, term, 1000)
+            for method in ("basic", "mrv", "mrv_fc"):
+                runs = [solve(instance, method) for _ in range(3)]
+                self.assertEqual(
+                    {(run.nodes, run.backtracks) for run in runs},
+                    {(runs[0].nodes, runs[0].backtracks)},
+                    f"{term} {method}",
+                )
+
+    def test_limit_counts_rejected_values_too(self):
+        # The third node is the H4-rejected CS1027 Mon value, so a limit of 2
+        # stops before it and a limit of 3 stops before Tue.
+        instance = _instance(
+            [
+                _course("CS1020", "core", [["I01"]], block_lengths=(1,)),
+                _course("CS1027", "option", [["I02"]], block_lengths=(1,)),
+            ],
+            [Stream("Y1-A", 1, (("CS1020", 1),), (("CS1027", 1),))],
+            day_starts=(8.5,),
+        )
+        for method in ("basic", "mrv", "mrv_fc"):
+            self.assertEqual(solve(instance, method, max_nodes=2).status, "LIMIT")
+            self.assertEqual(solve(instance, method, max_nodes=3).status, "SOLVED")
+
+
 class SolveArgumentsTest(unittest.TestCase):
     def test_unknown_method_rejected(self):
         with self.assertRaises(ValueError):
