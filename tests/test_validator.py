@@ -1,11 +1,18 @@
 import ast
 import os
+import random
 import unittest
 
+from src.instances import build_term, load_course_data
 from src.model import Block, Course, Instance, Placement, Section, Stream
+from src.solvers import solve
 from src.validator import validate
 
 VALIDATOR_PATH = os.path.join(os.path.dirname(__file__), "..", "src", "validator.py")
+DATA_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "western_courses.json"
+)
+SOLVER_CHECK_NODES = 20_000
 FULL_GRID = (8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5)
 
 
@@ -351,3 +358,106 @@ class IndependenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _generated_term(seed):
+    # Small random terms with a tight grid and few instructors, so the solvers
+    # meet real conflicts, H4 and the occasional infeasible case.
+    rng = random.Random(seed)
+    instructors = [f"I{number:02d}" for number in range(1, rng.randint(3, 5) + 1)]
+    shapes = ((2, 1), (3,), (1,), (2,))
+
+    def teachers():
+        return [rng.sample(instructors, rng.choice((1, 1, 2)))]
+
+    year1_core = [
+        _course(code, "core", teachers() + teachers(), rng.choice(shapes))
+        for code in ("CS1020", "CS1026")
+    ]
+    options = [
+        _course(code, "option", teachers() + teachers(), rng.choice(shapes))
+        for code in rng.sample(("CS1027", "CS1037"), rng.randint(1, 2))
+    ]
+    electives = [
+        _course(code, "elective", teachers(), rng.choice(shapes))
+        for code in rng.sample(("CS3357", "CS4411", "CS4472"), rng.randint(1, 3))
+    ]
+    thesis = _course("CS4490Z", "core", teachers(), (1,))
+    courses = sorted(
+        year1_core + options + electives + [thesis], key=lambda course: course.code
+    )
+    option_codes = sorted(course.code for course in options)
+    streams = (
+        Stream(
+            "Y1-A",
+            1,
+            (("CS1020", 1), ("CS1026", 1)),
+            tuple((code, 1) for code in option_codes),
+        ),
+        Stream(
+            "Y1-B",
+            1,
+            (("CS1020", 2), ("CS1026", 2)),
+            tuple((code, 2) for code in option_codes),
+        ),
+        Stream("Y4", 4, (("CS4490Z", 1),), ()),
+    )
+    day_starts = tuple(sorted(rng.sample(FULL_GRID, rng.randint(2, 4))))
+    may_overlap = (("CS1026", "CS1027"),) if rng.random() < 0.5 else ()
+    return _instance(courses, streams, may_overlap, day_starts=day_starts)
+
+
+class SolverOutputTest(unittest.TestCase):
+    # R2.4: every timetable a solver returns must pass the validator.
+    METHODS = ("basic", "mrv", "mrv_fc")
+
+    def assert_valid(self, instance, solver_result):
+        self.assertIsNotNone(solver_result.assignment)
+        self.assertEqual(validate(instance, solver_result.assignment), [])
+
+    def assert_returned_timetable_valid(self, instance, solver_result):
+        if solver_result.status == "SOLVED":
+            self.assert_valid(instance, solver_result)
+        else:
+            self.assertIsNone(solver_result.assignment)
+
+    def test_base_terms_with_winter_pinned_from_fall(self):
+        course_data = load_course_data(DATA_PATH)
+        fall = build_term(course_data, "Fall 2025", 1000)
+        fall_results = {
+            method: solve(fall, method, max_nodes=SOLVER_CHECK_NODES)
+            for method in self.METHODS
+        }
+        for method, solver_result in fall_results.items():
+            with self.subTest(term="Fall 2025", method=method):
+                self.assert_returned_timetable_valid(fall, solver_result)
+        self.assertEqual(fall_results["mrv_fc"].status, "SOLVED")
+        # H6: the Winter pin comes from Fall Solver C (section 6).
+        pinned = {
+            block: placement
+            for block, placement in fall_results["mrv_fc"].assignment.items()
+            if block.course == THESIS_BLOCK.course
+        }
+        winter = build_term(course_data, "Winter 2026", 1000, pinned=pinned)
+        for method in self.METHODS:
+            with self.subTest(term="Winter 2026", method=method):
+                # Solver A reaches the pinned thesis last in its fixed order and
+                # hits the limit, so only returned timetables are checked here.
+                solver_result = solve(winter, method, max_nodes=SOLVER_CHECK_NODES)
+                self.assert_returned_timetable_valid(winter, solver_result)
+                if method == "mrv_fc":
+                    self.assertEqual(solver_result.status, "SOLVED")
+
+    def test_small_generated_instances(self):
+        solved = 0
+        for seed in range(30):
+            instance = _generated_term(seed)
+            for method in self.METHODS:
+                with self.subTest(seed=seed, method=method):
+                    solver_result = solve(
+                        instance, method, max_nodes=SOLVER_CHECK_NODES
+                    )
+                    solved += solver_result.status == "SOLVED"
+                    self.assert_returned_timetable_valid(instance, solver_result)
+        # Most seeds must solve, or this test validates almost nothing.
+        self.assertGreater(solved, 60)
