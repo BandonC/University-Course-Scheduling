@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from src.instances import build_term, load_course_data
+from src.instances import build_term, domain, load_course_data
 from src.model import Block, Placement
 
 DATA_PATH = os.path.join(
@@ -382,6 +382,80 @@ class BuildTermTest(unittest.TestCase):
     def test_unknown_term_rejected(self):
         with self.assertRaises(ValueError):
             build_term(self.course_data, "Spring 2026", 1000)
+
+
+class DomainTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.course_data = load_course_data(DATA_PATH)
+
+    def setUp(self):
+        self.fall = build_term(self.course_data, "Fall 2025", 1000)
+        self.one_hour = Block(course="CS4490Z", section=1, index=0, length=1)
+        self.two_hour = Block(course="CS3305", section=1, index=0, length=2)
+        self.three_hour = Block(course="CS4471", section=1, index=0, length=3)
+
+    def test_full_grid_sizes(self):
+        self.assertEqual(len(domain(self.fall, self.one_hour)), 50)
+        self.assertEqual(len(domain(self.fall, self.two_hour)), 45)
+        self.assertEqual(len(domain(self.fall, self.three_hour)), 45)
+
+    def test_values_are_distinct(self):
+        for block in (self.one_hour, self.two_hour, self.three_hour):
+            values = domain(self.fall, block)
+            self.assertEqual(len(set(values)), len(values))
+
+    def test_only_three_hour_blocks_get_the_evening(self):
+        for block in (self.one_hour, self.two_hour):
+            self.assertTrue(all(p.start < 19.0 for p in domain(self.fall, block)))
+        evening = [p for p in domain(self.fall, self.three_hour) if p.start == 19.0]
+        self.assertEqual(
+            evening,
+            [
+                Placement(day=day, start=19.0)
+                for day in ("Mon", "Tue", "Wed", "Thu", "Fri")
+            ],
+        )
+
+    def test_daytime_blocks_end_by_six_thirty(self):
+        for block in (self.one_hour, self.two_hour, self.three_hour):
+            for placement in domain(self.fall, block):
+                if placement.start != 19.0:
+                    self.assertLessEqual(placement.start + block.length, 18.5)
+        starts = {p.start for p in domain(self.fall, self.two_hour)}
+        self.assertEqual(max(starts), 16.5)
+        self.assertIn(17.5, {p.start for p in domain(self.fall, self.one_hour)})
+
+    def test_value_order_mon_to_fri_earliest_first_evening_last(self):
+        values = domain(self.fall, self.three_hour)
+        self.assertEqual(values[0], Placement(day="Mon", start=8.5))
+        self.assertEqual(values[7], Placement(day="Mon", start=15.5))
+        self.assertEqual(values[8], Placement(day="Tue", start=8.5))
+        self.assertEqual(values[39], Placement(day="Fri", start=15.5))
+        self.assertEqual(values[40], Placement(day="Mon", start=19.0))
+
+    def test_reduced_grid_uses_instance_day_starts(self):
+        self.fall.day_starts = (8.5, 12.5, 17.5)
+        self.assertEqual(len(domain(self.fall, self.one_hour)), 15)
+        self.assertEqual(len(domain(self.fall, self.two_hour)), 10)
+        # Congestion never removes the evening start.
+        self.assertEqual(len(domain(self.fall, self.three_hour)), 15)
+
+    def test_pinned_block_returns_exactly_its_pin(self):
+        pin = Placement(day="Mon", start=8.5)
+        self.fall.pinned[self.one_hour] = pin
+        self.assertEqual(domain(self.fall, self.one_hour), (pin,))
+
+    def test_pin_off_the_grid_is_still_returned(self):
+        pin = Placement(day="Wed", start=9.5)
+        self.fall.day_starts = (8.5, 12.5)
+        self.fall.pinned[self.one_hour] = pin
+        self.assertEqual(domain(self.fall, self.one_hour), (pin,))
+
+    def test_pin_does_not_affect_other_blocks(self):
+        self.fall.pinned[self.one_hour] = Placement(day="Mon", start=8.5)
+        other = Block(course="CS4490Z", section=1, index=1, length=1)
+        self.assertEqual(len(domain(self.fall, other)), 50)
 
 
 if __name__ == "__main__":

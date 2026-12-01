@@ -8,6 +8,9 @@ TERM_CODES = {"Fall 2025": "F25", "Winter 2026": "W26"}
 MAX_BLOCK_HOURS = 3
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri")
 DAY_STARTS = (8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5)
+DAY_END = 18.5
+EVENING_START = 19.0
+EVENING_LENGTH = 3
 PRIORITY = {"core": 3, "option": 2, "elective": 1}
 BASE_SEED = 1000
 
@@ -62,6 +65,23 @@ def build_term(course_data, term, seed, pinned=None) -> Instance:
         instructor_disliked=_draw_disliked_cells(instructors, seed),
         pinned=pinned,
     )
+
+
+def domain(instance, block) -> tuple:
+    # A pin wins even when congestion has removed its start from the grid (H6).
+    if block in instance.pinned:
+        return (instance.pinned[block],)
+    daytime = tuple(
+        Placement(day=day, start=start)
+        for day in DAYS
+        for start in instance.day_starts
+        if start + block.length <= DAY_END
+    )
+    if block.length != EVENING_LENGTH:
+        return daytime
+    # Evening values come after every daytime value (section 8.2 value order).
+    evening = tuple(Placement(day=day, start=EVENING_START) for day in DAYS)
+    return daytime + evening
 
 
 def _section_count(year: int) -> int:
