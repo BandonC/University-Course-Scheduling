@@ -13,6 +13,10 @@ EVENING_START = 19.0
 EVENING_LENGTH = 3
 PRIORITY = {"core": 3, "option": 2, "elective": 1}
 BASE_SEED = 1000
+GRID_LEVELS = (10, 8, 7, 5)
+INSTRUCTOR_CUT_LEVELS = (0, 20, 40)
+DEV_SEEDS = range(0, 100)
+TEST_SEEDS = range(1000, 1200)
 
 
 def load_course_data(path) -> dict:
@@ -82,6 +86,107 @@ def domain(instance, block) -> tuple:
     # Evening values come after every daytime value (section 8.2 value order).
     evening = tuple(Placement(day=day, start=EVENING_START) for day in DAYS)
     return daytime + evening
+
+
+def congested_variant(base, seed, grid_starts=10, instructor_cut=0) -> Instance:
+    if grid_starts not in GRID_LEVELS:
+        raise ValueError(f"grid_starts must be one of {GRID_LEVELS}, got {grid_starts}")
+    if instructor_cut not in INSTRUCTOR_CUT_LEVELS:
+        raise ValueError(
+            f"instructor_cut must be one of {INSTRUCTOR_CUT_LEVELS}, got {instructor_cut}"
+        )
+    if grid_starts != len(DAY_STARTS) and instructor_cut != 0:
+        raise ValueError("congest either the grid or the instructors, not both")
+
+    rng = random.Random(seed)
+    courses = base.courses
+    instructor_disliked = dict(base.instructor_disliked)
+    if instructor_cut:
+        level = f"instr={instructor_cut}"
+        day_starts = base.day_starts
+        courses, instructor_disliked = _merge_instructors(
+            courses, instructor_disliked, instructor_cut, rng
+        )
+    else:
+        level = f"grid={grid_starts}"
+        # The evening start is not in day_starts, so it is never removed.
+        day_starts = tuple(sorted(rng.sample(base.day_starts, grid_starts)))
+
+    return Instance(
+        instance_id=f"congested-{TERM_CODES[base.term]}-{seed}-{level}",
+        family="congested",
+        term=base.term,
+        seed=seed,
+        split=_split(seed),
+        courses=courses,
+        streams=base.streams,
+        day_starts=day_starts,
+        may_overlap=base.may_overlap,
+        instructor_disliked=instructor_disliked,
+        pinned=dict(base.pinned),
+        planted_feasible=False,
+        congestion_level=level,
+    )
+
+
+def _split(seed: int) -> str:
+    if seed in DEV_SEEDS:
+        return "dev"
+    if seed in TEST_SEEDS:
+        return "test"
+    return "none"
+
+
+def _instructors(courses) -> list:
+    return sorted(
+        {
+            instructor
+            for course in courses
+            for section in course.sections
+            for instructor in section.instructors
+        }
+    )
+
+
+def _merge_instructors(courses, instructor_disliked, instructor_cut, rng):
+    instructors = _instructors(courses)
+    # The number removed is the cut rounded down: 21 instructors at 20% lose 4.
+    target = len(instructors) - len(instructors) * instructor_cut // 100
+    merged_into = {}
+    while len(instructors) > target:
+        keep, absorbed = rng.sample(instructors, 2)
+        instructors.remove(absorbed)
+        merged_into[absorbed] = keep
+        for earlier, survivor in merged_into.items():
+            if survivor == absorbed:
+                merged_into[earlier] = keep
+
+    def rename(instructor):
+        return merged_into.get(instructor, instructor)
+
+    merged_courses = tuple(
+        Course(
+            code=course.code,
+            year=course.year,
+            kind=course.kind,
+            priority=course.priority,
+            sections=tuple(
+                Section(
+                    course=section.course,
+                    number=section.number,
+                    instructors=frozenset(rename(i) for i in section.instructors),
+                    blocks=section.blocks,
+                )
+                for section in course.sections
+            ),
+        )
+        for course in courses
+    )
+    # The merged instructor keeps the surviving ID's disliked cells.
+    merged_disliked = {
+        instructor: instructor_disliked[instructor] for instructor in instructors
+    }
+    return merged_courses, merged_disliked
 
 
 def _section_count(year: int) -> int:
