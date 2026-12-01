@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from src.instances import build_term, domain, load_course_data
+from src.instances import build_term, congested_variant, domain, load_course_data
 from src.model import Block, Placement
 
 DATA_PATH = os.path.join(
@@ -467,6 +467,168 @@ class DomainTest(unittest.TestCase):
         self.fall.pinned[self.one_hour] = Placement(day="Mon", start=8.5)
         other = Block(course="CS4490Z", section=1, index=1, length=1)
         self.assertEqual(len(domain(self.fall, other)), 50)
+
+
+class CongestedVariantTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        course_data = load_course_data(DATA_PATH)
+        cls.fall = build_term(course_data, "Fall 2025", 1000)
+        cls.winter = build_term(course_data, "Winter 2026", 1000)
+
+    @staticmethod
+    def _instructors(instance):
+        return {
+            instructor
+            for course in instance.courses
+            for section in course.sections
+            for instructor in section.instructors
+        }
+
+    def test_grid_levels_keep_exact_number_of_daytime_starts(self):
+        for base in (self.fall, self.winter):
+            for grid_starts in (10, 8, 7, 5):
+                for seed in (0, 1000, 1049):
+                    congested = congested_variant(base, seed, grid_starts=grid_starts)
+                    self.assertEqual(len(congested.day_starts), grid_starts)
+                    self.assertEqual(len(set(congested.day_starts)), grid_starts)
+                    self.assertTrue(set(congested.day_starts) <= set(base.day_starts))
+                    self.assertEqual(
+                        list(congested.day_starts), sorted(congested.day_starts)
+                    )
+
+    def test_grid_level_never_removes_the_evening_start(self):
+        congested = congested_variant(self.fall, 1003, grid_starts=5)
+        three_hour = Block(course="CS4471", section=1, index=0, length=3)
+        evening = [p for p in domain(congested, three_hour) if p.start == 19.0]
+        self.assertEqual(len(evening), 5)
+
+    def test_grid_level_keeps_instructors(self):
+        congested = congested_variant(self.fall, 1003, grid_starts=7)
+        self.assertEqual(congested.courses, self.fall.courses)
+        self.assertEqual(congested.instructor_disliked, self.fall.instructor_disliked)
+
+    def test_instructor_levels_reach_exact_count(self):
+        # The number removed is rounded down: 21 at 20% loses 4, at 40% loses 8.
+        expected = {
+            ("Fall 2025", 0): 20,
+            ("Fall 2025", 20): 16,
+            ("Fall 2025", 40): 12,
+            ("Winter 2026", 0): 21,
+            ("Winter 2026", 20): 17,
+            ("Winter 2026", 40): 13,
+        }
+        for base in (self.fall, self.winter):
+            for cut in (0, 20, 40):
+                for seed in (0, 1000, 1049):
+                    congested = congested_variant(base, seed, instructor_cut=cut)
+                    count = expected[(base.term, cut)]
+                    self.assertEqual(len(self._instructors(congested)), count)
+                    self.assertEqual(
+                        set(congested.instructor_disliked),
+                        self._instructors(congested),
+                    )
+
+    def test_instructor_level_keeps_grid_and_teaching_load(self):
+        congested = congested_variant(self.winter, 1012, instructor_cut=40)
+        self.assertEqual(congested.day_starts, self.winter.day_starts)
+        base_sections = [
+            (section.course, section.number, section.blocks)
+            for course in self.winter.courses
+            for section in course.sections
+        ]
+        congested_sections = [
+            (section.course, section.number, section.blocks)
+            for course in congested.courses
+            for section in course.sections
+        ]
+        self.assertEqual(congested_sections, base_sections)
+        for course in congested.courses:
+            for section in course.sections:
+                self.assertTrue(section.instructors)
+
+    def test_merged_instructor_teaches_everything_both_taught(self):
+        congested = congested_variant(self.fall, 1003, instructor_cut=20)
+        base_sections = {
+            (section.course, section.number): section.instructors
+            for course in self.fall.courses
+            for section in course.sections
+        }
+        survivors = self._instructors(congested)
+        removed = self._instructors(self.fall) - survivors
+        self.assertEqual(len(removed), 4)
+        congested_sections = {
+            (section.course, section.number): section.instructors
+            for course in congested.courses
+            for section in course.sections
+        }
+        # Each removed instructor's sections now go to one surviving instructor,
+        # and pairs of sections that shared an instructor still share one.
+        for key, instructors in base_sections.items():
+            for other_key, other_instructors in base_sections.items():
+                if instructors & other_instructors:
+                    self.assertTrue(
+                        congested_sections[key] & congested_sections[other_key]
+                    )
+        for instructor in removed:
+            taught = [key for key, ids in base_sections.items() if instructor in ids]
+            common = set.intersection(*(set(congested_sections[k]) for k in taught))
+            self.assertTrue(common & survivors)
+
+    def test_merged_instructor_keeps_survivors_disliked_cells(self):
+        congested = congested_variant(self.fall, 1003, instructor_cut=40)
+        for instructor, cells in congested.instructor_disliked.items():
+            self.assertEqual(cells, self.fall.instructor_disliked[instructor])
+
+    def test_same_seed_gives_identical_instance(self):
+        for kwargs in ({"grid_starts": 7}, {"instructor_cut": 40}):
+            first = congested_variant(self.winter, 1020, **kwargs)
+            second = congested_variant(self.winter, 1020, **kwargs)
+            self.assertEqual(first, second)
+
+    def test_different_seeds_differ(self):
+        self.assertNotEqual(
+            congested_variant(self.fall, 1, grid_starts=5).day_starts,
+            congested_variant(self.fall, 2, grid_starts=5).day_starts,
+        )
+
+    def test_metadata(self):
+        grid = congested_variant(self.winter, 1012, grid_starts=7)
+        self.assertEqual(grid.instance_id, "congested-W26-1012-grid=7")
+        self.assertEqual(grid.congestion_level, "grid=7")
+        self.assertEqual(grid.family, "congested")
+        self.assertEqual(grid.split, "test")
+        self.assertIs(grid.planted_feasible, False)
+        instr = congested_variant(self.fall, 5, instructor_cut=20)
+        self.assertEqual(instr.instance_id, "congested-F25-5-instr=20")
+        self.assertEqual(instr.split, "dev")
+
+    def test_pins_are_kept_even_off_the_grid(self):
+        thesis = Block(course="CS4490Z", section=1, index=0, length=1)
+        pinned = build_term(
+            load_course_data(DATA_PATH),
+            "Winter 2026",
+            1000,
+            pinned={thesis: Placement(day="Mon", start=8.5)},
+        )
+        for seed in range(20):
+            congested = congested_variant(pinned, seed, grid_starts=5)
+            self.assertEqual(domain(congested, thesis), (Placement("Mon", 8.5),))
+
+    def test_base_is_not_modified(self):
+        before = build_term(load_course_data(DATA_PATH), "Fall 2025", 1000)
+        congested_variant(self.fall, 1003, instructor_cut=40)
+        congested_variant(self.fall, 1003, grid_starts=5)
+        self.assertEqual(self.fall, before)
+
+    def test_invalid_levels_rejected(self):
+        for kwargs in (
+            {"grid_starts": 6},
+            {"instructor_cut": 30},
+            {"grid_starts": 8, "instructor_cut": 20},
+        ):
+            with self.assertRaises(ValueError):
+                congested_variant(self.fall, 1003, **kwargs)
 
 
 if __name__ == "__main__":

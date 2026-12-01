@@ -17,7 +17,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.11 | `penalty.score` | done | `PenaltyBreakdown` is a frozen dataclass in penalty.py (not model.py). Scores partial assignments too, counting only placed blocks |
 | R1.12 | `local_search.hill_climb` | done | `HillClimbResult` (assignment, breakdown, restarts, plus penalty_initial and penalty_final) and `RestartRecord` live in local_search.py. |
 | R1.13 | Hill climbing speed | done | `penalty.MoveScorer` scores a move from the S1 to S3 terms of its block and section and S4 on the old and new day only. 10 restarts take about 8 s (Fall) and 7 s (Winter), down from about 90 s. Both base terms reach penalty 0 on every restart |
-| R1.14 | `instances.congested_variant` | todo | |
+| R1.14 | `instances.congested_variant` | done | Needs team confirmation: (1) "rounded down" applied to the number removed (Winter 21 to 17 and 13, not 16 and 12); (2) a merged instructor keeps the surviving ID's disliked cells; (3) disliked cells come from the base instance, not the congested seed; (4) grid_starts=10 with instructor_cut=0 is labelled `grid=10`, so E5 must set `congestion_level` to `instr=0` itself |
 | R1.15 | `instances.planted_variant` | todo | |
 | R1.16 | Report: data, instances, CSP, solvers, preferences, hill climbing | todo | |
 | R2.1 | `validator.validate` | todo | Needs R1.1 only |
