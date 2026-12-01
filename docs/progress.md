@@ -8,7 +8,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.2 | `instances.load_course_data` | done | Malformed cases as listed in PROJECT.md 13.1 item 2, one failing test each |
 | R1.3 | `instances.build_term` | done | Base instances use split `none`; may_overlap keeps all three pairs in both terms |
 | R1.4 | `instances.domain` | done | Returns values in section 8.2 value order with all evenings after all daytime values (reading of "evening last"; confirm before R1.7) |
-| R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | todo | |
+| R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | done | H2 uses core sections only (option vs core is H4); thesis identified by code CS4490Z |
 | R1.6 | `constraints.option_group_ok` | todo | |
 | R1.7 | Solver A (`basic`) | todo | |
 | R1.8 | Solver B (`mrv`) | todo | |
