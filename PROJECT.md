@@ -303,8 +303,8 @@ Check each pair in this order: same section, then shared instructor, then H2 str
   - `SOLVED`: a complete valid assignment was found.
   - `INFEASIBLE`: the search space was exhausted. This is a proof that no valid timetable exists.
   - `LIMIT`: the node or time limit was reached first.
-- **Node:** one consistent value assignment that leads to a recursive call or completes the assignment. Every solver counts it the same way.
-- **Backtrack:** one undo of an assignment.
+- **Node:** one value that passes the pairwise consistency check and is assigned. It counts even if H4 or forward checking then rejects it and it is undone straight away, so every solver's pruning work is visible. Every solver counts it the same way.
+- **Backtrack:** one undo of an assignment, including an undo straight after an H4 or forward-checking failure.
 - Solvers report outcomes through the status and never raise for infeasible or limit cases.
 
 ### 8.7 Hill climbing
@@ -356,7 +356,7 @@ Check each pair in this order: same section, then shared instructor, then H2 str
   - **Courses:** from the base term, keep every core and option course, and keep each elective with probability 0.7.
   - **Hidden timetable:** build a random timetable that satisfies H2 to H6, using a randomized greedy: place blocks in random order at a random valid value, and start over on a dead end. Allow up to 1,000 attempts.
   - **Instructors:**
-    - Reassign instructors so each one teaches the same number of sections as in the base instance, and no instructor has two overlapping blocks in the hidden timetable. This guarantees H1.
+    - Reassign instructors so each one teaches the same number of sections as they teach among the kept courses of the base instance, and no instructor has two overlapping blocks in the hidden timetable. This guarantees H1.
     - A co-taught section keeps its number of instructors and counts toward each of them.
     - Use a randomized greedy: sections with more blocks first, choosing a random instructor with quota left and no overlap. Allow up to 1,000 attempts, then rebuild the hidden timetable.
   - **Failure:** if 1,000 hidden timetables all fail, the seed is skipped and logged.
@@ -365,7 +365,7 @@ Check each pair in this order: same section, then shared instructor, then H2 str
   - **Starting point:** the base term with real instructors.
   - **One dimension at a time:** vary either the grid or the instructors, never both.
   - **Grid levels:** keep 10, 8, 7 or 5 of the 10 daytime start times, chosen at random by seed. The evening start is never removed. The level string is `grid=10`, `grid=8`, and so on.
-  - **Instructor levels:** cut the instructor count by 0%, 20% or 40%, rounded down. Repeatedly merge two randomly chosen instructors until the count is reached; the merged instructor teaches everything both taught. The level string is `instr=0`, `instr=20` or `instr=40`.
+  - **Instructor levels:** remove 0%, 20% or 40% of the instructors, rounding the number removed down (a 20% cut of 21 removes 4). Repeatedly merge two randomly chosen instructors until the count is reached. The merged instructor keeps the surviving ID, teaches everything both taught, and keeps only the surviving ID's disliked cells. The level string is `instr=0`, `instr=20` or `instr=40`.
   - **Result:** these may be infeasible, so mark them `planted_feasible: false`.
 - **Reference:**
   - **Structure:** Western's real timetable, using only courses with known times, their real section counts (at most 2, taking the first two listed) and real instructors.

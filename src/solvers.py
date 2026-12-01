@@ -98,17 +98,22 @@ class _Search:
             # Forward checking already removed every clashing value.
             if not forward_checking and not self._consistent(block, placement):
                 continue
+            # Every pairwise-consistent value that is assigned is a node, even
+            # when H4 or forward checking rejects it at once; that undo is a
+            # backtrack (section 8.6), so pruning work shows in the counts.
+            self._count_node()
             self.assignment[block] = placement
             if not self._option_groups_ok(block):
                 del self.assignment[block]
+                self.backtracks += 1
                 continue
             removed = []
             if forward_checking:
                 removed = self._prune(block, placement)
                 if removed is None:
                     del self.assignment[block]
+                    self.backtracks += 1
                     continue
-            self._count_node()
             if self._extend():
                 return True
             del self.assignment[block]
