@@ -1,7 +1,7 @@
 import os
 import unittest
 
-from src.constraints import build_conflicts, overlaps
+from src.constraints import build_conflicts, option_group_ok, overlaps
 from src.instances import build_term, load_course_data
 from src.model import Block, Course, Instance, Placement, Section, Stream
 
@@ -228,6 +228,152 @@ class BuildConflictsTest(unittest.TestCase):
             conflicts[_block("CS3305")][_block("CS3305", index=1, length=1)],
             "different_day",
         )
+
+
+class OptionGroupOkTest(unittest.TestCase):
+    # Y1-A in Fall: cores CS1020 and CS1026, options CS1027 and CS1037, and
+    # CS1027 may overlap CS1026 (its prerequisite).
+    def setUp(self):
+        self.instance = _instance(
+            [
+                _course("CS1020", "core", [["I01"]]),
+                _course("CS1026", "core", [["I02"]]),
+                _course("CS1027", "option", [["I03"]]),
+                _course("CS1037", "option", [["I04"]]),
+            ],
+            [
+                Stream(
+                    "Y1-A",
+                    1,
+                    (("CS1020", 1), ("CS1026", 1)),
+                    (("CS1027", 1), ("CS1037", 1)),
+                )
+            ],
+            may_overlap=[("CS1026", "CS1027")],
+        )
+        self.stream = self.instance.streams[0]
+        # Cores on Mon/Wed mornings and Tue/Thu mornings.
+        self.cores = {
+            _block("CS1020"): Placement("Mon", 8.5),
+            _block("CS1020", index=1, length=1): Placement("Wed", 8.5),
+            _block("CS1026"): Placement("Tue", 8.5),
+            _block("CS1026", index=1, length=1): Placement("Thu", 8.5),
+        }
+
+    def _option(self, course, long_placement, short_placement):
+        return {
+            _block(course): long_placement,
+            _block(course, index=1, length=1): short_placement,
+        }
+
+    def test_true_with_one_clear_option(self):
+        assignment = {
+            **self.cores,
+            # CS1037 clashes with CS1020 on Monday; CS1027 is clear.
+            **self._option("CS1037", Placement("Mon", 9.5), Placement("Fri", 8.5)),
+            **self._option("CS1027", Placement("Mon", 13.5), Placement("Fri", 13.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), True)
+
+    def test_false_when_every_option_clashes(self):
+        assignment = {
+            **self.cores,
+            **self._option("CS1027", Placement("Mon", 9.5), Placement("Fri", 8.5)),
+            **self._option("CS1037", Placement("Fri", 13.5), Placement("Wed", 8.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), False)
+
+    def test_clash_in_one_block_is_enough_to_block_a_section(self):
+        # CS1027's long block is clear but its short block hits CS1020.
+        assignment = {
+            **self.cores,
+            **self._option("CS1027", Placement("Fri", 8.5), Placement("Wed", 8.5)),
+            **self._option("CS1037", Placement("Tue", 9.5), Placement("Fri", 13.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), False)
+
+    def test_ignores_may_overlap_core_course(self):
+        # CS1027 overlaps only CS1026, its prerequisite, so it still counts as
+        # clear; CS1037 overlaps CS1026 and does not.
+        assignment = {
+            **self.cores,
+            **self._option("CS1027", Placement("Tue", 8.5), Placement("Thu", 8.5)),
+            **self._option("CS1037", Placement("Tue", 9.5), Placement("Fri", 13.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), True)
+
+    def test_may_overlap_applies_only_to_its_own_option_course(self):
+        assignment = {
+            **self.cores,
+            **self._option("CS1037", Placement("Tue", 8.5), Placement("Thu", 8.5)),
+            **self._option("CS1027", Placement("Mon", 8.5), Placement("Fri", 8.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), False)
+
+    def test_none_while_an_option_block_is_unassigned(self):
+        assignment = {
+            **self.cores,
+            **self._option("CS1027", Placement("Mon", 13.5), Placement("Fri", 13.5)),
+            _block("CS1037"): Placement("Mon", 8.5),
+        }
+        self.assertIsNone(option_group_ok(self.instance, assignment, self.stream))
+
+    def test_none_while_a_core_block_is_unassigned(self):
+        assignment = {
+            **self.cores,
+            **self._option("CS1027", Placement("Mon", 13.5), Placement("Fri", 13.5)),
+            **self._option("CS1037", Placement("Mon", 14.5), Placement("Fri", 14.5)),
+        }
+        del assignment[_block("CS1020", index=1, length=1)]
+        self.assertIsNone(option_group_ok(self.instance, assignment, self.stream))
+
+    def test_none_for_empty_assignment(self):
+        self.assertIsNone(option_group_ok(self.instance, {}, self.stream))
+
+    def test_fails_early_when_every_option_is_placed_and_clashes(self):
+        # Only CS1020's long block is placed, yet both options already hit it.
+        assignment = {
+            _block("CS1020"): Placement("Mon", 8.5),
+            **self._option("CS1027", Placement("Mon", 9.5), Placement("Fri", 8.5)),
+            **self._option("CS1037", Placement("Mon", 8.5), Placement("Fri", 13.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), False)
+
+    def test_no_early_failure_while_an_option_is_partly_placed(self):
+        assignment = {
+            _block("CS1020"): Placement("Mon", 8.5),
+            **self._option("CS1027", Placement("Mon", 9.5), Placement("Fri", 8.5)),
+            _block("CS1037"): Placement("Mon", 8.5),
+        }
+        self.assertIsNone(option_group_ok(self.instance, assignment, self.stream))
+
+    def test_back_to_back_with_core_is_clear(self):
+        assignment = {
+            **self.cores,
+            **self._option("CS1037", Placement("Mon", 10.5), Placement("Wed", 9.5)),
+            **self._option("CS1027", Placement("Mon", 9.5), Placement("Fri", 8.5)),
+        }
+        self.assertIs(option_group_ok(self.instance, assignment, self.stream), True)
+
+    def test_stream_without_options_is_true(self):
+        stream = Stream("Y3", 3, (("CS1020", 1),), ())
+        self.assertIs(option_group_ok(self.instance, {}, stream), True)
+
+    def test_single_option_course_in_winter(self):
+        winter = build_term(load_course_data(DATA_PATH), "Winter 2026", 1000)
+        stream = next(s for s in winter.streams if s.stream_id == "Y1-A")
+        self.assertEqual(stream.option_sections, (("CS1027", 1),))
+        assignment = {
+            _block("CS1020"): Placement("Mon", 8.5),
+            _block("CS1020", index=1, length=1): Placement("Wed", 8.5),
+            _block("CS1026"): Placement("Tue", 8.5),
+            _block("CS1026", index=1, length=1): Placement("Thu", 8.5),
+            # Overlaps CS1026 only, which CS1027 may overlap.
+            **self._option("CS1027", Placement("Tue", 8.5), Placement("Fri", 8.5)),
+        }
+        self.assertIs(option_group_ok(winter, assignment, stream), True)
+        assignment[_block("CS1027", index=1, length=1)] = Placement("Wed", 8.5)
+        self.assertIs(option_group_ok(winter, assignment, stream), False)
 
 
 if __name__ == "__main__":

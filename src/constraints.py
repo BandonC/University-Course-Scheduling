@@ -65,3 +65,52 @@ def _is_thesis_and_senior_elective(thesis_block, other_block, course_by_code):
     return (
         thesis_block.course == THESIS and other.kind == "elective" and other.year == 4
     )
+
+
+def option_group_ok(instance, assignment, stream):
+    if not stream.option_sections:
+        return True
+    blocks_by_section = {
+        (section.course, section.number): section.blocks
+        for course in instance.courses
+        for section in course.sections
+    }
+    core_blocks = [
+        block
+        for section_key in stream.core_sections
+        for block in blocks_by_section[section_key]
+    ]
+    core_assigned = all(block in assignment for block in core_blocks)
+
+    option_fully_assigned = []
+    option_clashes = []
+    for option_key in stream.option_sections:
+        option_blocks = blocks_by_section[option_key]
+        option_fully_assigned.append(all(b in assignment for b in option_blocks))
+        relevant_core = [
+            block
+            for block in core_blocks
+            if frozenset((block.course, option_key[0])) not in instance.may_overlap
+        ]
+        option_clashes.append(
+            any(
+                overlaps(
+                    assignment[option_block],
+                    option_block.length,
+                    assignment[core_block],
+                    core_block.length,
+                )
+                for option_block in option_blocks
+                if option_block in assignment
+                for core_block in relevant_core
+                if core_block in assignment
+            )
+        )
+
+    if core_assigned and all(option_fully_assigned):
+        return not all(option_clashes)
+    # Early failure (section 8.2): every option section is placed and already
+    # clashes, so no later core placement can clear one.
+    if all(option_fully_assigned) and all(option_clashes):
+        return False
+    return None
