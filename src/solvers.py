@@ -5,7 +5,7 @@ from src.instances import domain
 from src.model import SolverResult
 
 METHODS = ("basic", "mrv", "mrv_fc")
-IMPLEMENTED_METHODS = ("basic", "mrv")
+IMPLEMENTED_METHODS = METHODS
 
 
 class _LimitReached(Exception):
@@ -64,6 +64,9 @@ class _Search:
             )
             for block in self.blocks
         }
+        # Solver C's current domains; values are kept in self.domains order by
+        # filtering, so restoring a set restores the order too.
+        self.current = {block: set(self.domains[block]) for block in self.blocks}
         self.assignment = {}
         self.nodes = 0
         self.backtracks = 0
@@ -75,24 +78,65 @@ class _Search:
         if len(self.assignment) == len(self.blocks):
             return True
         block = self._select_block()
-        for placement in self.domains[block]:
-            if not self._consistent(block, placement):
+        forward_checking = self.method == "mrv_fc"
+        for placement in self._values(block):
+            # Forward checking already removed every clashing value.
+            if not forward_checking and not self._consistent(block, placement):
                 continue
             self.assignment[block] = placement
             if not self._option_groups_ok(block):
                 del self.assignment[block]
                 continue
+            removed = []
+            if forward_checking:
+                removed = self._prune(block, placement)
+                if removed is None:
+                    del self.assignment[block]
+                    continue
             self._count_node()
             if self._extend():
                 return True
             del self.assignment[block]
+            self._restore(removed)
             self.backtracks += 1
         return False
+
+    def _values(self, block):
+        if self.method != "mrv_fc":
+            return self.domains[block]
+        current = self.current[block]
+        return [placement for placement in self.domains[block] if placement in current]
+
+    def _prune(self, block, placement):
+        # Returns the removed (block, value) pairs, or None on a wipe-out after
+        # putting back whatever this call removed.
+        removed = []
+        for neighbour, kind in self.conflicts[block].items():
+            if neighbour in self.assignment:
+                continue
+            neighbour_values = self.current[neighbour]
+            for value in list(neighbour_values):
+                if _clashes(kind, placement, block.length, value, neighbour.length):
+                    neighbour_values.discard(value)
+                    removed.append((neighbour, value))
+            if not neighbour_values:
+                self._restore(removed)
+                return None
+        return removed
+
+    def _restore(self, removed):
+        for neighbour, value in removed:
+            self.current[neighbour].add(value)
 
     def _select_block(self):
         unassigned = [block for block in self.blocks if block not in self.assignment]
         if self.method == "basic":
             return unassigned[0]
+        if self.method == "mrv_fc":
+            return min(
+                unassigned,
+                key=lambda block: (len(self.current[block]), self.tie_key[block]),
+            )
         return min(
             unassigned,
             key=lambda block: (self._consistent_count(block), self.tie_key[block]),
@@ -112,12 +156,9 @@ class _Search:
     def _consistent(self, block, placement) -> bool:
         for neighbour, kind in self.conflicts[block].items():
             other = self.assignment.get(neighbour)
-            if other is None:
-                continue
-            if kind == DIFFERENT_DAY:
-                if other.day == placement.day:
-                    return False
-            elif overlaps(placement, block.length, other, neighbour.length):
+            if other is not None and _clashes(
+                kind, placement, block.length, other, neighbour.length
+            ):
                 return False
         return True
 
@@ -126,6 +167,12 @@ class _Search:
             option_group_ok(self.instance, self.assignment, stream) is not False
             for stream in self.option_streams.get((block.course, block.section), ())
         )
+
+
+def _clashes(kind, a, a_len, b, b_len) -> bool:
+    if kind == DIFFERENT_DAY:
+        return a.day == b.day
+    return overlaps(a, a_len, b, b_len)
 
 
 def _option_streams_by_section(instance) -> dict:
