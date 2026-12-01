@@ -5,7 +5,7 @@ from src.instances import domain
 from src.model import SolverResult
 
 METHODS = ("basic", "mrv", "mrv_fc")
-IMPLEMENTED_METHODS = ("basic",)
+IMPLEMENTED_METHODS = ("basic", "mrv")
 
 
 class _LimitReached(Exception):
@@ -23,7 +23,7 @@ def solve(
         raise ValueError("value_order_seed is not implemented yet")
 
     started_ns = time.perf_counter_ns()
-    search = _Search(instance, max_nodes, max_seconds, started_ns)
+    search = _Search(instance, method, max_nodes, max_seconds, started_ns)
     try:
         status = "SOLVED" if search.run() else "INFEASIBLE"
     except _LimitReached:
@@ -39,8 +39,9 @@ def solve(
 
 
 class _Search:
-    def __init__(self, instance, max_nodes, max_seconds, started_ns):
+    def __init__(self, instance, method, max_nodes, max_seconds, started_ns):
         self.instance = instance
+        self.method = method
         self.max_nodes = max_nodes
         self.deadline_ns = started_ns + int(max_seconds * 1_000_000_000)
         self.conflicts = build_conflicts(instance)
@@ -49,17 +50,31 @@ class _Search:
         )
         self.domains = {block: domain(instance, block) for block in self.blocks}
         self.option_streams = _option_streams_by_section(instance)
+        priority_by_course = {
+            course.code: course.priority for course in instance.courses
+        }
+        # Tie rule (section 8.4) as an ascending key: higher priority, longer
+        # block, more neighbours, then (course, section, block index).
+        self.tie_key = {
+            block: (
+                -priority_by_course[block.course],
+                -block.length,
+                -len(self.conflicts[block]),
+                (block.course, block.section, block.index),
+            )
+            for block in self.blocks
+        }
         self.assignment = {}
         self.nodes = 0
         self.backtracks = 0
 
     def run(self) -> bool:
-        return self._extend(0)
+        return self._extend()
 
-    def _extend(self, depth) -> bool:
-        if depth == len(self.blocks):
+    def _extend(self) -> bool:
+        if len(self.assignment) == len(self.blocks):
             return True
-        block = self.blocks[depth]
+        block = self._select_block()
         for placement in self.domains[block]:
             if not self._consistent(block, placement):
                 continue
@@ -68,11 +83,26 @@ class _Search:
                 del self.assignment[block]
                 continue
             self._count_node()
-            if self._extend(depth + 1):
+            if self._extend():
                 return True
             del self.assignment[block]
             self.backtracks += 1
         return False
+
+    def _select_block(self):
+        unassigned = [block for block in self.blocks if block not in self.assignment]
+        if self.method == "basic":
+            return unassigned[0]
+        return min(
+            unassigned,
+            key=lambda block: (self._consistent_count(block), self.tie_key[block]),
+        )
+
+    def _consistent_count(self, block) -> int:
+        # MRV counts pairwise-consistent values only; H4 is not used (8.4).
+        return sum(
+            1 for placement in self.domains[block] if self._consistent(block, placement)
+        )
 
     def _count_node(self):
         if self.nodes >= self.max_nodes or time.perf_counter_ns() >= self.deadline_ns:
