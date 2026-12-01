@@ -22,7 +22,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.16 | Report: data, instances, CSP, solvers, preferences, hill climbing | done | `report/sections/r1.md` checked against merged code, including the R1.7 to R1.9 node-counting fix |
 | R2.1 | `validator.validate` | todo | Needs R1.1 only |
 | R2.2 | `metrics.flexibility` | todo | Needs R1.1 only |
-| R2.3 | `reference.reference_instance` | todo | Needs R1.3, R1.4 |
+| R2.3 | `reference.reference_instance` | blocked | Branch `r2-03-reference`, code and structural tests committed. Waits on R2.1 and R2.2 merging: its "Done when" tests call the validator and flexibility. Checked by hand against those branches: Fall 0 violations, Winter one H2 (CS2209 and CS2211 block 0, Fri 9:30), flexibility Fall 2/2 and 4/4, Winter 2/2 and 0/1. Built from `build_term`, so streams, may_overlap and disliked cells match base. Loop stopped 2026-12-01: not allowed to merge, and R2.3 to R2.6 need R2.1 and R2.2 on main |
 | R2.4 | Solver check | todo | Needs R1.9 |
 | R2.5 | Hill climbing and instance check | todo | Needs R1.12, R1.15 |
 | R2.6 | `experiments.py` | todo | E2, E6 need R1.9 and R2.3; E3, E4 need R1.12; E1, E5 need R1.14, R1.15 |
