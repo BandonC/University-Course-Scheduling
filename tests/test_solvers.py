@@ -511,6 +511,75 @@ class MrvFcSolverTest(SolverAssertions):
         )
 
 
+class ValueOrderSeedTest(SolverAssertions):
+    METHODS = ("basic", "mrv", "mrv_fc")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.winter = build_term(load_course_data(DATA_PATH), "Winter 2026", 1000)
+
+    def _search(self, instance, seed):
+        return _Search(
+            instance, "mrv_fc", 1_000_000, 10.0, time.perf_counter_ns(), seed
+        )
+
+    def test_same_seed_gives_same_value_order(self):
+        first = self._search(_small_year1_instance(), 7).domains
+        second = self._search(_small_year1_instance(), 7).domains
+        self.assertEqual(first, second)
+
+    def test_shuffle_keeps_the_same_values(self):
+        unshuffled = self._search(_small_year1_instance(), None).domains
+        shuffled = self._search(_small_year1_instance(), 7).domains
+        for block, values in unshuffled.items():
+            self.assertEqual(
+                sorted(shuffled[block], key=repr), sorted(values, key=repr)
+            )
+        self.assertNotEqual(shuffled, unshuffled)
+
+    def test_different_seeds_give_different_orders(self):
+        self.assertNotEqual(
+            self._search(_small_year1_instance(), 1).domains,
+            self._search(_small_year1_instance(), 2).domains,
+        )
+
+    def test_no_seed_keeps_section_8_2_order(self):
+        search = self._search(_small_year1_instance(), None)
+        block = Block("CS1020", 1, 0, 2)
+        self.assertEqual(search.domains[block], domain(search.instance, block))
+
+    def test_pinned_block_still_has_only_its_pin(self):
+        instance = _single_instructor_instance(2, day_starts=(8.5,))
+        pinned_block = Block("CS3401", 1, 0, 1)
+        instance.pinned[pinned_block] = Placement("Thu", 8.5)
+        solver_result = solve(instance, "mrv_fc", value_order_seed=3)
+        self.assertEqual(solver_result.assignment[pinned_block], Placement("Thu", 8.5))
+
+    def test_same_seed_gives_same_result_for_every_solver(self):
+        for method in self.METHODS:
+            runs = [solve(self.winter, method, value_order_seed=1001) for _ in range(3)]
+            self.assertEqual(runs[0].status, "SOLVED", method)
+            self.assertValidTimetable(self.winter, runs[0].assignment)
+            for run in runs[1:]:
+                self.assertEqual(
+                    (run.nodes, run.backtracks, run.assignment),
+                    (runs[0].nodes, runs[0].backtracks, runs[0].assignment),
+                    method,
+                )
+
+    def test_seeded_runs_differ_from_unseeded(self):
+        unseeded = solve(self.winter, "mrv_fc")
+        seeded = solve(self.winter, "mrv_fc", value_order_seed=1001)
+        self.assertNotEqual(seeded.assignment, unseeded.assignment)
+
+    def test_global_random_state_is_untouched(self):
+        random.seed(12345)
+        expected = random.random()
+        random.seed(12345)
+        solve(_small_year1_instance(), "mrv_fc", value_order_seed=5)
+        self.assertEqual(random.random(), expected)
+
+
 class SolveArgumentsTest(unittest.TestCase):
     def test_unknown_method_rejected(self):
         with self.assertRaises(ValueError):
