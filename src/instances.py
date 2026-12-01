@@ -1,6 +1,8 @@
 import json
+import logging
 import random
 
+from src.constraints import DIFFERENT_DAY, build_conflicts, option_group_ok, overlaps
 from src.model import Block, Course, Instance, Placement, Section, Stream
 
 TERMS = ("Fall 2025", "Winter 2026")
@@ -17,6 +19,12 @@ GRID_LEVELS = (10, 8, 7, 5)
 INSTRUCTOR_CUT_LEVELS = (0, 20, 40)
 DEV_SEEDS = range(0, 100)
 TEST_SEEDS = range(1000, 1200)
+PLANTED_ELECTIVE_KEEP = 0.7
+PLANTED_MAX_HIDDEN_TIMETABLES = 1000
+PLANTED_MAX_TIMETABLE_ATTEMPTS = 1000
+PLANTED_MAX_INSTRUCTOR_ATTEMPTS = 1000
+
+logger = logging.getLogger(__name__)
 
 
 def load_course_data(path) -> dict:
@@ -161,10 +169,22 @@ def _merge_instructors(courses, instructor_disliked, instructor_cut, rng):
             if survivor == absorbed:
                 merged_into[earlier] = keep
 
-    def rename(instructor):
-        return merged_into.get(instructor, instructor)
+    merged_courses = _with_instructors(
+        courses,
+        lambda section: frozenset(
+            merged_into.get(instructor, instructor)
+            for instructor in section.instructors
+        ),
+    )
+    # The merged instructor keeps the surviving ID's disliked cells.
+    merged_disliked = {
+        instructor: instructor_disliked[instructor] for instructor in instructors
+    }
+    return merged_courses, merged_disliked
 
-    merged_courses = tuple(
+
+def _with_instructors(courses, instructors_for) -> tuple:
+    return tuple(
         Course(
             code=course.code,
             year=course.year,
@@ -174,7 +194,7 @@ def _merge_instructors(courses, instructor_disliked, instructor_cut, rng):
                 Section(
                     course=section.course,
                     number=section.number,
-                    instructors=frozenset(rename(i) for i in section.instructors),
+                    instructors=instructors_for(section),
                     blocks=section.blocks,
                 )
                 for section in course.sections
@@ -182,11 +202,154 @@ def _merge_instructors(courses, instructor_disliked, instructor_cut, rng):
         )
         for course in courses
     )
-    # The merged instructor keeps the surviving ID's disliked cells.
-    merged_disliked = {
-        instructor: instructor_disliked[instructor] for instructor in instructors
-    }
-    return merged_courses, merged_disliked
+
+
+def planted_variant(base, seed) -> Instance | None:
+    planted = _plant(base, seed)
+    return None if planted is None else planted[0]
+
+
+def _plant(base, seed):
+    # Returns (instance, hidden timetable) so tests can check the hidden
+    # timetable; planted_variant discards it (section 10.1).
+    rng = random.Random(seed)
+    courses = tuple(
+        course
+        for course in base.courses
+        if course.kind != "elective" or rng.random() < PLANTED_ELECTIVE_KEEP
+    )
+    # Quotas come from the kept courses, so every quota can be filled exactly.
+    quota = {}
+    for course in courses:
+        for section in course.sections:
+            for instructor in section.instructors:
+                quota[instructor] = quota.get(instructor, 0) + 1
+
+    # H1 is guaranteed later by the instructor assignment, so the hidden
+    # timetable is built against a conflict list with no instructors.
+    unstaffed = Instance(
+        instance_id=f"planted-{TERM_CODES[base.term]}-{seed}",
+        family="planted",
+        term=base.term,
+        seed=seed,
+        split=_split(seed),
+        courses=_with_instructors(courses, lambda section: frozenset()),
+        streams=base.streams,
+        day_starts=base.day_starts,
+        may_overlap=base.may_overlap,
+        instructor_disliked={},
+        pinned=dict(base.pinned),
+        planted_feasible=True,
+    )
+    conflicts = build_conflicts(unstaffed)
+    for _ in range(PLANTED_MAX_HIDDEN_TIMETABLES):
+        hidden = _hidden_timetable(unstaffed, conflicts, rng)
+        if hidden is None:
+            break
+        instructors_by_section = _assign_instructors(courses, hidden, quota, rng)
+        if instructors_by_section is not None:
+            unstaffed.courses = _with_instructors(
+                courses,
+                lambda section: instructors_by_section[
+                    (section.course, section.number)
+                ],
+            )
+            unstaffed.instructor_disliked = {
+                instructor: base.instructor_disliked[instructor] for instructor in quota
+            }
+            return unstaffed, hidden
+    logger.warning(
+        "planted seed %s skipped for %s: no hidden timetable could be staffed",
+        seed,
+        base.term,
+    )
+    return None
+
+
+def _hidden_timetable(instance, conflicts, rng):
+    blocks = sorted(conflicts, key=lambda b: (b.course, b.section, b.index))
+    option_streams = {}
+    for stream in instance.streams:
+        if stream.option_sections:
+            for section_key in stream.core_sections + stream.option_sections:
+                option_streams.setdefault(section_key, []).append(stream)
+
+    for _ in range(PLANTED_MAX_TIMETABLE_ATTEMPTS):
+        order = list(blocks)
+        rng.shuffle(order)
+        hidden = {}
+        for block in order:
+            candidates = []
+            for placement in domain(instance, block):
+                if not all(
+                    _compatible(kind, block, placement, other, hidden[other])
+                    for other, kind in conflicts[block].items()
+                    if other in hidden
+                ):
+                    continue
+                hidden[block] = placement
+                if all(
+                    option_group_ok(instance, hidden, stream) is not False
+                    for stream in option_streams.get((block.course, block.section), ())
+                ):
+                    candidates.append(placement)
+                del hidden[block]
+            if not candidates:
+                break
+            hidden[block] = rng.choice(candidates)
+        else:
+            return hidden
+    return None
+
+
+def _compatible(kind, block, placement, other, other_placement) -> bool:
+    if kind == DIFFERENT_DAY:
+        return placement.day != other_placement.day
+    return not overlaps(placement, block.length, other_placement, other.length)
+
+
+def _assign_instructors(courses, hidden, quota, rng):
+    sections = [section for course in courses for section in course.sections]
+    for _ in range(PLANTED_MAX_INSTRUCTOR_ATTEMPTS):
+        rng.shuffle(sections)
+        # Stable sort keeps the shuffle as the random tie order.
+        ordered = sorted(sections, key=lambda section: -len(section.blocks))
+        remaining = dict(quota)
+        busy = {instructor: [] for instructor in quota}
+        instructors_by_section = {}
+        for section in ordered:
+            chosen = []
+            for _ in range(len(section.instructors)):
+                candidates = [
+                    instructor
+                    for instructor in sorted(remaining)
+                    if remaining[instructor] > 0
+                    and instructor not in chosen
+                    and not any(
+                        overlaps(
+                            hidden[block], block.length, taught, taught_block.length
+                        )
+                        for block in section.blocks
+                        for taught_block, taught in busy[instructor]
+                    )
+                ]
+                if not candidates:
+                    break
+                chosen.append(rng.choice(candidates))
+            else:
+                for instructor in chosen:
+                    remaining[instructor] -= 1
+                    busy[instructor].extend(
+                        (block, hidden[block]) for block in section.blocks
+                    )
+                instructors_by_section[(section.course, section.number)] = frozenset(
+                    chosen
+                )
+                continue
+            break
+        else:
+            return instructors_by_section
+    return None
 
 
 def _section_count(year: int) -> int:

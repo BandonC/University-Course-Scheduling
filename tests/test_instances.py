@@ -4,7 +4,19 @@ import os
 import tempfile
 import unittest
 
-from src.instances import build_term, congested_variant, domain, load_course_data
+from unittest import mock
+
+from src import instances
+from src.constraints import build_conflicts, option_group_ok, overlaps
+from src.instances import (
+    _plant,
+    build_term,
+    congested_variant,
+    domain,
+    load_course_data,
+    planted_variant,
+)
+from src.model import Course, Instance, Section, Stream
 from src.model import Block, Placement
 
 DATA_PATH = os.path.join(
@@ -629,6 +641,203 @@ class CongestedVariantTest(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 congested_variant(self.fall, 1003, **kwargs)
+
+
+class PlantedVariantTest(unittest.TestCase):
+    SEEDS = (0, 1, 2, 1000, 1003, 1199)
+
+    @classmethod
+    def setUpClass(cls):
+        course_data = load_course_data(DATA_PATH)
+        thesis = Block(course="CS4490Z", section=1, index=0, length=1)
+        cls.fall = build_term(course_data, "Fall 2025", 1000)
+        cls.winter = build_term(
+            course_data,
+            "Winter 2026",
+            1000,
+            pinned={thesis: Placement(day="Tue", start=13.5)},
+        )
+        cls.thesis = thesis
+
+    @staticmethod
+    def _section_counts(courses):
+        counts = {}
+        for course in courses:
+            for section in course.sections:
+                for instructor in section.instructors:
+                    counts[instructor] = counts.get(instructor, 0) + 1
+        return counts
+
+    def test_hidden_timetable_passes_conflict_and_option_group_checks(self):
+        for base in (self.fall, self.winter):
+            for seed in self.SEEDS:
+                planted, hidden = _plant(base, seed)
+                blocks = {
+                    block
+                    for course in planted.courses
+                    for section in course.sections
+                    for block in section.blocks
+                }
+                self.assertEqual(set(hidden), blocks)
+                for block, placement in hidden.items():
+                    self.assertIn(placement, domain(planted, block))
+                # The conflict list includes the reassigned instructors (H1).
+                for a, neighbours in build_conflicts(planted).items():
+                    for b, kind in neighbours.items():
+                        if kind == "different_day":
+                            self.assertNotEqual(hidden[a].day, hidden[b].day)
+                        else:
+                            self.assertFalse(
+                                overlaps(hidden[a], a.length, hidden[b], b.length)
+                            )
+                for stream in planted.streams:
+                    self.assertIs(option_group_ok(planted, hidden, stream), True)
+
+    def test_instructor_section_counts_match_base(self):
+        for base in (self.fall, self.winter):
+            for seed in self.SEEDS:
+                planted = planted_variant(base, seed)
+                kept = {course.code for course in planted.courses}
+                base_kept = [c for c in base.courses if c.code in kept]
+                self.assertEqual(
+                    self._section_counts(planted.courses),
+                    self._section_counts(base_kept),
+                )
+
+    def test_co_taught_sections_keep_their_instructor_count(self):
+        planted = planted_variant(self.winter, 1003)
+        base_sections = {
+            (section.course, section.number): section.instructors
+            for course in self.winter.courses
+            for section in course.sections
+        }
+        for course in planted.courses:
+            for section in course.sections:
+                self.assertEqual(
+                    len(section.instructors),
+                    len(base_sections[(section.course, section.number)]),
+                )
+        cs1026 = next(c for c in planted.courses if c.code == "CS1026")
+        self.assertEqual(len(cs1026.sections[0].instructors), 2)
+
+    def test_keeps_core_and_option_and_about_70_percent_of_electives(self):
+        base_electives = [c.code for c in self.fall.courses if c.kind == "elective"]
+        kept_electives = 0
+        for seed in range(100):
+            planted = planted_variant(self.fall, seed)
+            codes = [course.code for course in planted.courses]
+            for course in self.fall.courses:
+                if course.kind != "elective":
+                    self.assertIn(course.code, codes)
+            kept_electives += sum(code in codes for code in base_electives)
+        share = kept_electives / (100 * len(base_electives))
+        self.assertGreater(share, 0.6)
+        self.assertLess(share, 0.8)
+
+    def test_course_structure_and_streams_are_unchanged(self):
+        planted = planted_variant(self.fall, 1003)
+        base_courses = {course.code: course for course in self.fall.courses}
+        for course in planted.courses:
+            self.assertEqual(
+                [s.blocks for s in course.sections],
+                [s.blocks for s in base_courses[course.code].sections],
+            )
+        self.assertEqual(planted.streams, self.fall.streams)
+        self.assertEqual(planted.day_starts, self.fall.day_starts)
+        self.assertEqual(planted.may_overlap, self.fall.may_overlap)
+
+    def test_winter_pin_is_respected(self):
+        for seed in self.SEEDS:
+            planted, hidden = _plant(self.winter, seed)
+            self.assertEqual(hidden[self.thesis], Placement(day="Tue", start=13.5))
+            self.assertEqual(planted.pinned, self.winter.pinned)
+
+    def test_disliked_cells_follow_instructor_ids(self):
+        planted = planted_variant(self.fall, 1003)
+        self.assertEqual(
+            set(planted.instructor_disliked),
+            set(self._section_counts(planted.courses)),
+        )
+        for instructor, cells in planted.instructor_disliked.items():
+            self.assertEqual(cells, self.fall.instructor_disliked[instructor])
+
+    def test_metadata(self):
+        planted = planted_variant(self.winter, 1003)
+        self.assertEqual(planted.instance_id, "planted-W26-1003")
+        self.assertEqual(planted.family, "planted")
+        self.assertEqual(planted.split, "test")
+        self.assertEqual(planted.seed, 1003)
+        self.assertIs(planted.planted_feasible, True)
+        self.assertEqual(planted_variant(self.fall, 4).split, "dev")
+
+    def test_same_seed_gives_identical_instance(self):
+        for base in (self.fall, self.winter):
+            self.assertEqual(planted_variant(base, 1003), planted_variant(base, 1003))
+        self.assertNotEqual(
+            planted_variant(self.fall, 1003).courses,
+            planted_variant(self.fall, 1004).courses,
+        )
+
+    def test_base_is_not_modified(self):
+        before = build_term(load_course_data(DATA_PATH), "Fall 2025", 1000)
+        planted_variant(self.fall, 1003)
+        self.assertEqual(self.fall, before)
+
+    @staticmethod
+    def _one_hour_course(code, instructors):
+        block = Block(course=code, section=1, index=0, length=1)
+        section = Section(
+            course=code, number=1, instructors=frozenset(instructors), blocks=(block,)
+        )
+        return Course(code=code, year=3, kind="core", priority=3, sections=(section,))
+
+    @staticmethod
+    def _tiny_base(courses, streams):
+        return Instance(
+            instance_id="hand-built",
+            family="base",
+            term="Fall 2025",
+            seed=0,
+            split="none",
+            courses=tuple(courses),
+            streams=tuple(streams),
+            day_starts=(8.5,),
+            may_overlap=frozenset(),
+            instructor_disliked={},
+        )
+
+    def test_failing_seed_returns_none_and_is_logged(self):
+        # Six one-hour core courses in one stream but only five slots: no
+        # hidden timetable can satisfy H2.
+        courses = [self._one_hour_course(f"CS33{n}0", [f"I0{n}"]) for n in range(6)]
+        stream = Stream("Y3", 3, tuple((course.code, 1) for course in courses), ())
+        base = self._tiny_base(courses, [stream])
+        with mock.patch.object(instances, "PLANTED_MAX_TIMETABLE_ATTEMPTS", 20):
+            with self.assertLogs("src.instances", level="WARNING") as logs:
+                self.assertIsNone(planted_variant(base, 7))
+        self.assertIn("planted seed 7 skipped", logs.output[0])
+
+    def test_unstaffable_hidden_timetables_are_rebuilt_then_skipped(self):
+        # One instructor teaches six one-hour sections with five slots, so every
+        # hidden timetable overlaps two of them and no assignment works.
+        courses = [self._one_hour_course(f"CS33{n}0", ["I01"]) for n in range(6)]
+        base = self._tiny_base(courses, [])
+        calls = []
+        real_hidden = instances._hidden_timetable
+
+        def counting_hidden(*args):
+            calls.append(1)
+            return real_hidden(*args)
+
+        with mock.patch.multiple(
+            instances,
+            PLANTED_MAX_HIDDEN_TIMETABLES=4,
+            PLANTED_MAX_INSTRUCTOR_ATTEMPTS=3,
+            _hidden_timetable=counting_hidden,
+        ):
+            with self.assertLogs("src.instances", level="WARNING"):
+                self.assertIsNone(planted_variant(base, 7))
+        self.assertEqual(len(calls), 4)
 
 
 if __name__ == "__main__":
