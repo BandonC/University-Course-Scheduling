@@ -5,7 +5,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | Step | Work | Status | Notes |
 |---|---|---|---|
 | R1.1 | `model.py` dataclasses | done | Provided with `tests/test_model.py` |
-| R1.2 | `instances.load_course_data` | ready | Branch `r1-02-load-course-data`. Malformed cases as listed in PROJECT.md 13.1 item 2, one failing test each |
+| R1.2 | `instances.load_course_data` | done | Malformed cases as listed in PROJECT.md 13.1 item 2, one failing test each |
 | R1.3 | `instances.build_term` | todo | |
 | R1.4 | `instances.domain` | todo | |
 | R1.5 | `constraints.overlaps`, `constraints.build_conflicts` | todo | |
