@@ -273,7 +273,7 @@ Before search, record for every pair of blocks whether and how they conflict:
 Check each pair in this order: same section, then shared instructor, then H2 stream rule, then H5 thesis rule. Instructor is checked before `may_overlap`, so prerequisite pairs with a shared instructor still cannot overlap.
 
 ### 8.2 Shared solver rules
-- **Value order:** Mon to Fri, earliest start first, evening last. The same order is used by all three solvers, so differences come only from variable ordering and propagation.
+- **Value order:** every daytime value first, ordered by day (Mon to Fri) and then earliest start. The five evening values (3h blocks only) come after all daytime values, Mon to Fri. For example, Fri 15:30 is tried before Mon 19:00. A pinned block has only its pin. The same order is used by all three solvers, so differences come only from variable ordering and propagation.
 - **Consistency check:** a value is consistent if it does not clash with any already-assigned neighbour in the conflict list.
 - **H4 check:** run H4 for a stream's option group as soon as all of that stream's core blocks and option blocks are assigned. Also fail early once every option section in the group is fully assigned and none is clear.
 - **H6:** handled by the pinned block's single-value domain.

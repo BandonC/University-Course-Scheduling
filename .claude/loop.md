@@ -22,6 +22,7 @@ Each iteration, do one small, complete piece of work, then decide whether to con
 8. Git, following what this session was allowed at the start:
    - **Commit allowed:** commit to the step's branch. When a step is `ready`, say its branch is ready to merge.
    - **Merge and push allowed:** when a step is `ready`, pull `main`, merge the step's branch into it, run the full test suite on `main`, and only if it is green push `main` and set the step to `done`. If the merge conflicts or tests fail, leave the step `ready` with a note and stop.
+   - If the push is rejected because `main` moved (the other coder pushed first), pull `main` again, redo the merge, rerun the full test suite, and push. If that fails twice, leave the step `ready` with a note and stop.
    - Never force-push, and never push anything that hasn't passed the full test suite.
 9. End the iteration with a short note: the step, what changed, which "Done when" items now pass, and what comes next.
 
