@@ -357,23 +357,6 @@ class MrvSolverTest(SolverAssertions):
         self.assertEqual(solve(instance, "mrv").status, "INFEASIBLE")
         self.assertEqual(solve(instance, "mrv", max_nodes=2).status, "LIMIT")
 
-    def test_agrees_with_basic_on_generated_instances(self):
-        # A LIMIT run proves nothing either way, so only runs where both
-        # solvers finish are compared; the cap keeps the test fast.
-        statuses = []
-        for seed in range(40):
-            instance = _generated_instance(seed)
-            basic = solve(instance, "basic", max_nodes=20_000)
-            mrv = solve(instance, "mrv", max_nodes=20_000)
-            if "LIMIT" in (basic.status, mrv.status):
-                continue
-            self.assertEqual(basic.status, mrv.status, f"seed {seed}")
-            if mrv.status == "SOLVED":
-                self.assertValidTimetable(instance, mrv.assignment)
-            statuses.append(mrv.status)
-        self.assertGreaterEqual(len(statuses), 35)
-        self.assertEqual(set(statuses), {"SOLVED", "INFEASIBLE"})
-
     def test_solves_base_terms(self):
         course_data = load_course_data(DATA_PATH)
         for term in ("Fall 2025", "Winter 2026"):
@@ -381,6 +364,151 @@ class MrvSolverTest(SolverAssertions):
             solver_result = solve(instance, "mrv")
             self.assertEqual(solver_result.status, "SOLVED", term)
             self.assertValidTimetable(instance, solver_result.assignment)
+
+
+class MrvFcSolverTest(SolverAssertions):
+    def _search(self, instance):
+        return _Search(instance, "mrv_fc", 1_000_000, 10.0, time.perf_counter_ns())
+
+    @staticmethod
+    def _snapshot(search):
+        return {block: set(values) for block, values in search.current.items()}
+
+    def test_prune_removes_clashing_values_from_neighbours(self):
+        instance = _instance([_course("CS3305", "core", [["I01"]])], day_starts=(8.5,))
+        search = self._search(instance)
+        long, short = Block("CS3305", 1, 0, 2), Block("CS3305", 1, 1, 1)
+        search.assignment[long] = Placement("Mon", 8.5)
+        removed = search._prune(long, Placement("Mon", 8.5))
+        self.assertEqual(removed, [(short, Placement("Mon", 8.5))])
+        self.assertNotIn(Placement("Mon", 8.5), search.current[short])
+        self.assertEqual(len(search.current[short]), 4)
+
+    def test_no_overlap_prunes_only_intersecting_same_day_values(self):
+        instance = _instance(
+            [
+                _course("CS3346", "elective", [["I01"]], block_lengths=(2,)),
+                _course("CS3357", "elective", [["I01"]], block_lengths=(1,)),
+            ],
+            day_starts=(8.5, 9.5, 10.5),
+        )
+        search = self._search(instance)
+        two_hour, one_hour = Block("CS3346", 1, 0, 2), Block("CS3357", 1, 0, 1)
+        search.assignment[two_hour] = Placement("Tue", 8.5)
+        removed = search._prune(two_hour, Placement("Tue", 8.5))
+        self.assertEqual(
+            {value for _, value in removed},
+            {Placement("Tue", 8.5), Placement("Tue", 9.5)},
+        )
+        self.assertIn(Placement("Tue", 10.5), search.current[one_hour])
+
+    def test_wipe_out_returns_none_and_leaves_domains_unchanged(self):
+        instance = _single_instructor_instance(2, day_starts=(8.5,))
+        search = self._search(instance)
+        first, second = Block("CS3400", 1, 0, 1), Block("CS3401", 1, 0, 1)
+        search.current[second] = {Placement("Wed", 8.5)}
+        before = self._snapshot(search)
+        search.assignment[first] = Placement("Wed", 8.5)
+        self.assertIsNone(search._prune(first, Placement("Wed", 8.5)))
+        self.assertEqual(self._snapshot(search), before)
+
+    def test_restore_puts_back_exactly_the_removed_values(self):
+        instance = _small_year1_instance()
+        search = self._search(instance)
+        before = self._snapshot(search)
+        block = Block("CS1020", 1, 0, 2)
+        search.assignment[block] = Placement("Mon", 8.5)
+        removed = search._prune(block, Placement("Mon", 8.5))
+        self.assertTrue(removed)
+        self.assertNotEqual(self._snapshot(search), before)
+        # Nested assignment, undone in reverse, as the search does.
+        inner = Block("CS1026", 1, 0, 2)
+        search.assignment[inner] = Placement("Tue", 8.5)
+        inner_removed = search._prune(inner, Placement("Tue", 8.5))
+        search._restore(inner_removed)
+        search._restore(removed)
+        self.assertEqual(self._snapshot(search), before)
+
+    def test_domains_restored_after_exhaustive_search(self):
+        instance = _single_instructor_instance(6, day_starts=(8.5,))
+        search = self._search(instance)
+        before = self._snapshot(search)
+        self.assertFalse(search.run())
+        self.assertGreater(search.backtracks, 0)
+        self.assertEqual(search.assignment, {})
+        self.assertEqual(self._snapshot(search), before)
+
+    def test_values_keep_value_order_after_restore(self):
+        instance = _small_year1_instance()
+        search = self._search(instance)
+        block = Block("CS1020", 1, 1, 1)
+        original = list(search._values(block))
+        anchor = Block("CS1020", 1, 0, 2)
+        search.assignment[anchor] = Placement("Wed", 8.5)
+        search._restore(search._prune(anchor, Placement("Wed", 8.5)))
+        self.assertEqual(list(search._values(block)), original)
+
+    def test_selects_smallest_current_domain(self):
+        instance = _single_instructor_instance(3, day_starts=(8.5, 9.5))
+        search = self._search(instance)
+        search.current[Block("CS3402", 1, 0, 1)] = {Placement("Fri", 9.5)}
+        self.assertEqual(search._select_block(), Block("CS3402", 1, 0, 1))
+
+    def test_solves_small_hand_built_instance(self):
+        instance = _small_year1_instance()
+        solver_result = solve(instance, "mrv_fc")
+        self.assertEqual(solver_result.status, "SOLVED")
+        self.assertValidTimetable(instance, solver_result.assignment)
+
+    def test_infeasible_and_limit(self):
+        instance = _single_instructor_instance(6, day_starts=(8.5,))
+        self.assertEqual(solve(instance, "mrv_fc").status, "INFEASIBLE")
+        instance = _small_year1_instance()
+        self.assertEqual(solve(instance, "mrv_fc", max_nodes=2).status, "LIMIT")
+
+    def test_pinned_block_keeps_its_pin(self):
+        instance = _single_instructor_instance(2, day_starts=(8.5,))
+        pinned_block = Block("CS3401", 1, 0, 1)
+        instance.pinned[pinned_block] = Placement("Mon", 8.5)
+        assignment = solve(instance, "mrv_fc").assignment
+        self.assertEqual(assignment[pinned_block], Placement("Mon", 8.5))
+        self.assertEqual(assignment[Block("CS3400", 1, 0, 1)], Placement("Tue", 8.5))
+
+    def test_all_three_solvers_agree_on_generated_instances(self):
+        # Covers R1.8 (B agrees with A) and R1.9 (C agrees with A and B).
+        statuses = []
+        for seed in range(40):
+            instance = _generated_instance(seed)
+            runs = [
+                solve(instance, method, max_nodes=20_000)
+                for method in ("basic", "mrv", "mrv_fc")
+            ]
+            if any(run.status == "LIMIT" for run in runs):
+                continue
+            self.assertEqual(
+                {run.status for run in runs}, {runs[2].status}, f"seed {seed}"
+            )
+            if runs[2].status == "SOLVED":
+                self.assertValidTimetable(instance, runs[2].assignment)
+            statuses.append(runs[2].status)
+        self.assertGreaterEqual(len(statuses), 35)
+        self.assertEqual(set(statuses), {"SOLVED", "INFEASIBLE"})
+
+    def test_solves_base_terms(self):
+        course_data = load_course_data(DATA_PATH)
+        for term in ("Fall 2025", "Winter 2026"):
+            instance = build_term(course_data, term, 1000)
+            solver_result = solve(instance, "mrv_fc")
+            self.assertEqual(solver_result.status, "SOLVED", term)
+            self.assertValidTimetable(instance, solver_result.assignment)
+
+    def test_counts_are_deterministic(self):
+        instance = _small_year1_instance()
+        first, second = solve(instance, "mrv_fc"), solve(instance, "mrv_fc")
+        self.assertEqual(
+            (first.nodes, first.backtracks, first.assignment),
+            (second.nodes, second.backtracks, second.assignment),
+        )
 
 
 class SolveArgumentsTest(unittest.TestCase):
