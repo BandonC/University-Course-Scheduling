@@ -228,12 +228,23 @@ class BuildTermTest(unittest.TestCase):
             expected = 2 if course.year <= 2 else 1
             self.assertEqual(len(course.sections), expected, course.code)
 
-    def test_separately_listed_sections_take_first_two_instructor_lists(self):
+    def test_winter_cs1027_uses_first_two_of_three_listed_sections(self):
+        listed = next(
+            course
+            for course in self.course_data["courses"]
+            if course["code"] == "CS1027"
+        )["offerings"]["Winter 2026"]["sections"]
+        self.assertEqual(len(listed), 3)
         cs1027 = self._course(self.winter, "CS1027")
         self.assertEqual(
             [section.instructors for section in cs1027.sections],
-            [frozenset({"I04"}), frozenset({"I04"})],
+            [frozenset(listed[0]), frozenset(listed[1])],
         )
+        # The third listed section's instructor is dropped, not folded in.
+        self.assertNotIn("I24", cs1027.sections[0].instructors)
+        self.assertNotIn("I24", cs1027.sections[1].instructors)
+
+    def test_separately_listed_sections_take_first_two_instructor_lists(self):
         cs2210 = self._course(self.fall, "CS2210")
         self.assertEqual(
             [section.instructors for section in cs2210.sections],
