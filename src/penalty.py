@@ -70,10 +70,80 @@ def _stream_gaps(instance, stream, assignment) -> int:
                 by_day.setdefault(placement.day, []).append(
                     (placement.start, placement.start + block.length)
                 )
-    gaps = 0
-    for intervals in by_day.values():
-        intervals.sort()
-        for (_, previous_end), (next_start, _) in zip(intervals, intervals[1:]):
-            if next_start - previous_end > MAX_STREAM_GAP:
-                gaps += 1
-    return gaps
+    return sum(_count_gaps(intervals) for intervals in by_day.values())
+
+
+def _count_gaps(intervals) -> int:
+    intervals = sorted(intervals)
+    return sum(
+        1
+        for (_, previous_end), (next_start, _) in zip(intervals, intervals[1:])
+        if next_start - previous_end > MAX_STREAM_GAP
+    )
+
+
+class MoveScorer:
+    """Penalty change of moving one block, from only the terms it touches."""
+
+    # A move changes S1 and S2 for the block itself, S3 for pairs within its
+    # section, and S4 only for its streams on the old and new day. Everything
+    # else cancels, so hill climbing need not rescore the whole timetable.
+    def __init__(self, instance):
+        self.instance = instance
+        self.course_by_code = {course.code: course for course in instance.courses}
+        self.section_by_key = {
+            (section.course, section.number): section
+            for course in instance.courses
+            for section in course.sections
+        }
+        self.stream_blocks = {}
+        self.streams_by_section = {}
+        for stream in instance.streams:
+            self.stream_blocks[stream.stream_id] = [
+                block
+                for section_key in stream.core_sections
+                for block in self.section_by_key[section_key].blocks
+            ]
+            for section_key in stream.core_sections:
+                self.streams_by_section.setdefault(section_key, []).append(
+                    stream.stream_id
+                )
+
+    def delta(self, assignment, block, placement) -> int:
+        original = assignment[block]
+        days = {original.day, placement.day}
+        before = self._local(assignment, block, days)
+        assignment[block] = placement
+        try:
+            after = self._local(assignment, block, days)
+        finally:
+            assignment[block] = original
+        return after - before
+
+    def _local(self, assignment, block, days) -> int:
+        course = self.course_by_code[block.course]
+        section = self.section_by_key[(block.course, block.section)]
+        placement = assignment[block]
+        total = _disliked_cells_covered(
+            self.instance, section.instructors, block, placement
+        ) * (WEIGHTS["s1"] * course.priority)
+        if course.kind == "core" and placement.start == EARLY_START:
+            total += WEIGHTS["s2"] * course.priority
+        for other in section.blocks:
+            other_placement = assignment.get(other)
+            if other == block or other_placement is None:
+                continue
+            day_distance = (
+                WEEKDAY_INDEX[placement.day] - WEEKDAY_INDEX[other_placement.day]
+            )
+            if abs(day_distance) == 1:
+                total += WEIGHTS["s3"] * course.priority
+        for stream_id in self.streams_by_section.get((block.course, block.section), ()):
+            for day in days:
+                intervals = [
+                    (assignment[b].start, assignment[b].start + b.length)
+                    for b in self.stream_blocks[stream_id]
+                    if b in assignment and assignment[b].day == day
+                ]
+                total += _count_gaps(intervals) * WEIGHTS["s4"]
+        return total

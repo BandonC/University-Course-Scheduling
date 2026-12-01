@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from src.constraints import DIFFERENT_DAY, build_conflicts, option_group_ok, overlaps
 from src.instances import domain
-from src.penalty import PenaltyBreakdown, score
+from src.penalty import MoveScorer, PenaltyBreakdown, score
 from src.solvers import solve
 
 
@@ -58,6 +58,7 @@ class _Climber:
             self.conflicts, key=lambda b: (b.course, b.section, b.index)
         )
         self.domains = {block: domain(instance, block) for block in self.blocks}
+        self.move_scorer = MoveScorer(instance)
         self.option_streams = {}
         for stream in instance.streams:
             if stream.option_sections:
@@ -76,9 +77,9 @@ class _Climber:
                         assignment, block, placement
                     ):
                         continue
-                    assignment[block] = placement
-                    total = score(self.instance, assignment).total
-                    assignment[block] = original
+                    total = current_total + self.move_scorer.delta(
+                        assignment, block, placement
+                    )
                     # Strict improvement keeps the first move in tie order.
                     if total < best_total:
                         best_move, best_total = (block, placement), total

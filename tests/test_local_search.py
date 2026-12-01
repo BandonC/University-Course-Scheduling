@@ -1,10 +1,17 @@
+import os
+import time
 import unittest
 
 from src.constraints import build_conflicts, option_group_ok, overlaps
+from src.instances import build_term, domain, load_course_data
 from src.local_search import hill_climb
 from src.model import Block, Course, Instance, Placement, Section, Stream
-from src.penalty import score
+from src.penalty import MoveScorer, score
 from src.solvers import solve
+
+DATA_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "western_courses.json"
+)
 
 
 def _course(code, kind, section_instructors, block_lengths=(2, 1)):
@@ -256,6 +263,72 @@ class HillClimbTest(unittest.TestCase):
         self.assertIsNone(hill_climb_result.breakdown)
         self.assertIsNone(hill_climb_result.penalty_initial)
         self.assertIsNone(hill_climb_result.penalty_final)
+
+
+class MoveScorerTest(unittest.TestCase):
+    def assertDeltaMatchesRescore(self, instance, assignment, value_step=1):
+        move_scorer = MoveScorer(instance)
+        start_total = score(instance, assignment).total
+        checked = 0
+        for block in sorted(assignment, key=lambda b: (b.course, b.section, b.index)):
+            for placement in domain(instance, block)[::value_step]:
+                original = assignment[block]
+                delta = move_scorer.delta(assignment, block, placement)
+                self.assertEqual(assignment[block], original)
+                assignment[block] = placement
+                expected = score(instance, assignment).total - start_total
+                assignment[block] = original
+                self.assertEqual(delta, expected, f"{block} -> {placement}")
+                checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_delta_matches_full_rescore_on_every_move(self):
+        # Moves include illegal ones on purpose: the delta is pure scoring.
+        instance = _year1_instance()
+        assignment = solve(instance, "mrv_fc").assignment
+        self.assertDeltaMatchesRescore(instance, assignment)
+
+    def test_delta_matches_full_rescore_on_base_fall(self):
+        instance = build_term(load_course_data(DATA_PATH), "Fall 2025", 1000)
+        assignment = solve(instance, "mrv_fc").assignment
+        self.assertDeltaMatchesRescore(instance, assignment, value_step=4)
+
+    def test_delta_counts_stream_gaps_on_both_days(self):
+        # Moving CS3307 off Monday removes a 3h gap there and creates one on
+        # Tuesday.
+        instance = _instance(
+            [
+                _course("CS3305", "core", [["I01"]], block_lengths=(1,)),
+                _course("CS3307", "core", [["I02"]], block_lengths=(1,)),
+                _course("CS3331", "core", [["I03"]], block_lengths=(1,)),
+            ],
+            [Stream("Y3", 3, (("CS3305", 1), ("CS3307", 1), ("CS3331", 1)), ())],
+        )
+        assignment = {
+            Block("CS3305", 1, 0, 1): Placement("Mon", 9.5),
+            Block("CS3307", 1, 0, 1): Placement("Mon", 13.5),
+            Block("CS3331", 1, 0, 1): Placement("Tue", 9.5),
+        }
+        move_scorer = MoveScorer(instance)
+        block = Block("CS3307", 1, 0, 1)
+        self.assertEqual(
+            move_scorer.delta(assignment, block, Placement("Tue", 14.5)), 0
+        )
+        self.assertEqual(
+            move_scorer.delta(assignment, block, Placement("Tue", 10.5)), -1
+        )
+
+
+class HillClimbSpeedTest(unittest.TestCase):
+    def test_ten_restarts_on_a_base_term_finish_in_under_five_minutes(self):
+        instance = build_term(load_course_data(DATA_PATH), "Winter 2026", 1000)
+        started = time.perf_counter()
+        hill_climb_result = hill_climb(instance, restarts=10, seed=1000)
+        self.assertLess(time.perf_counter() - started, 300)
+        self.assertEqual(len(hill_climb_result.restarts), 10)
+        self.assertLessEqual(
+            hill_climb_result.penalty_final, hill_climb_result.penalty_initial
+        )
 
 
 if __name__ == "__main__":
