@@ -21,7 +21,7 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R1.15 | `instances.planted_variant` | done | Confirmed by the team 2026-12-01 (PROJECT.md 10.1): section quotas come from the base instance restricted to the kept courses (dropped electives would otherwise leave quotas unfillable). Electives kept when rng.random() < 0.7 in course order; planted instances keep base disliked cells. A hidden-timetable greedy that fails 1,000 attempts skips the seed straight away |
 | R1.16 | Report: data, instances, CSP, solvers, preferences, hill climbing | done | `report/sections/r1.md` checked against merged code, including the R1.7 to R1.9 node-counting fix |
 | R2.1 | `validator.validate` | done | `Violation` is a frozen dataclass in validator.py. A pinned block off its pin is reported as H6, not DOMAIN. H1 skips pairs within one section (H3 covers them). An H2 clash between single-section courses in both streams is reported once, naming both streams. H4 is skipped while its blocks are missing (COMPLETE reports them). Solver C base Fall and Winter results validate clean |
-| R2.2 | `metrics.flexibility` | todo | Needs R1.1 only |
+| R2.2 | `metrics.flexibility` | done | Counts core courses of the year only; an overlap between a `may_overlap` pair is not a clash (same reading as H2). Reuses `constraints.overlaps`. Base Fall and Winter Solver C results give totals 4 and 64 |
 | R2.3 | `reference.reference_instance` | todo | Needs R1.3, R1.4 |
 | R2.4 | Solver check | todo | Needs R1.9 |
 | R2.5 | Hill climbing and instance check | todo | Needs R1.12, R1.15 |
