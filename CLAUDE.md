@@ -60,7 +60,10 @@ python -m src.plots --results results/ --out report/figures/
 | `validator.py`, `metrics.py`, `reference.py`, `experiments.py`, `plots.py` and their tests | R2: Evaluation |
 | `data/western_courses.json` | Fixed input; change only with team agreement |
 | `results/` | R3: Testing and results |
-| `README.md`, `docs/` (except each role's own rows in `docs/progress.md`), `report/` | R4: Documentation and report |
+| `report/sections/r1.md` | R1: Search |
+| `report/sections/r2.md` | R2: Evaluation |
+| `report/sections/r3.md` | R3: Testing and results |
+| `README.md`, `docs/` (except each role's own rows in `docs/progress.md`), the rest of `report/` | R4: Documentation and report |
 
 A session never edits files owned by another role. To report a problem in another role's code, set that step to `reopened` in `docs/progress.md` with a note starting with your role, for example `R2: H3 not checked for pinned blocks`.
 

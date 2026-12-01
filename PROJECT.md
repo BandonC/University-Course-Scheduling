@@ -641,7 +641,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
     - each instructor's section count matches the base instance;
     - a failing seed returns `None` and is logged;
     - the same seed gives an identical instance.
-16. **Report:** data and instance generation, CSP formulation, Solvers A to C, preferences and hill climbing.
+16. **Report section** in `report/sections/r1.md`: data and instance generation, CSP formulation, Solvers A to C, preferences and hill climbing. Can be drafted at any point from this file, and is finalized once R1.15 is `done` so it matches the merged code. *Done when:* every method in R1's steps is described, with no claims the code doesn't support.
 
 ### 13.2 R2: Evaluation
 1. **`validator.validate`:** H1 to H6, `COMPLETE` and `DOMAIN` (section 8.8), written without importing `instances.py`, `constraints.py`, `solvers.py` or `local_search.py`. Needs only `model.py`, so it can start right away. *Done when:* there is one failing hand-built timetable per rule, a hand-built valid timetable passes, and a `may_overlap` pair that shares an instructor still fails H1.
@@ -654,7 +654,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
    - *Done when:* every experiment completes a dry run on 5 development seeds.
 7. **`plots.py`:** the figures in section 11.2. *Done when:* every figure regenerates from the CSVs with one command.
 8. **Spec review:** read R1's merged code for `constraints.py`, `solvers.py`, `penalty.py` and `local_search.py` against sections 6 to 8. This is asynchronous and never blocks a merge. Report anything wrong back to R1.
-9. **Report:** validation, metrics, experimental setup, E4 and E6.
+9. **Report section** in `report/sections/r2.md`: validation, metrics, experimental setup, E4 and E6. Can be drafted at any point, and is finalized once R2.6 is `done`.
 
 ### 13.3 R3: Testing and results
 1. **Step checks:** whenever a step is marked `done` in `docs/progress.md`, pull `main` on a fresh clone, run `python -m unittest discover -s tests`, and confirm each "Done when" item has a passing test. Mark the step `verified`, or reopen it with a note (section 13.6).
@@ -669,7 +669,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
 
    Record anything unexpected in the decision log.
 6. **Figures:** check every figure against its CSV for correct labels, units and values.
-7. **Report:** results (E1 to E3, E5) and failure analysis.
+7. **Report section** in `report/sections/r3.md`: results (E1 to E3, E5) and failure analysis.
 
 ### 13.4 R4: Documentation and report
 1. **Repository skeleton:**
@@ -683,7 +683,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
 4. **`README.md`:** setup, and the commands to run tests, run experiments and redraw figures, filled in as modules land. *Done when:* someone with a fresh clone can follow it end to end.
 5. **Reproducibility appendix:** the checklist in section 14.
 6. **Final report:**
-   - integrate every role's subsection;
+   - integrate the role sections from `report/sections/`;
    - write the introduction, limitations and conclusion;
    - place the figures and tables;
    - proofread and prepare the submission.
