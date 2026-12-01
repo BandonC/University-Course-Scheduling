@@ -2,8 +2,10 @@ import os
 import unittest
 
 from src.instances import build_term, domain, load_course_data
+from src.metrics import flexibility
 from src.model import Block, Placement
 from src.reference import reference_instance
+from src.validator import validate
 
 DATA_PATH = os.path.join(
     os.path.dirname(__file__), "..", "data", "western_courses.json"
@@ -131,6 +133,34 @@ class ReferenceInstanceTest(unittest.TestCase):
             for instructor in section.instructors
         }
         self.assertEqual(set(self.winter.instructor_disliked), instructors)
+
+    def test_fall_reference_has_no_violations(self):
+        self.assertEqual(validate(self.fall, self.fall_assignment), [])
+
+    def test_winter_reference_violates_only_h2_between_cs2209_and_cs2211(self):
+        violations = validate(self.winter, self.winter_assignment)
+        self.assertTrue(violations)
+        for violation in violations:
+            self.assertEqual(violation.rule, "H2")
+            self.assertEqual(
+                {block.course for block in violation.blocks}, {"CS2209", "CS2211"}
+            )
+        # Both 2h blocks meet Fri 9:30 to 11:30 (section 11, expected E6 finding).
+        self.assertEqual(
+            self.winter_assignment[Block("CS2209", 1, 0, 2)], Placement("Fri", 9.5)
+        )
+        self.assertEqual(
+            self.winter_assignment[Block("CS2211", 1, 0, 2)], Placement("Fri", 9.5)
+        )
+
+    def test_flexibility_totals_use_real_section_counts(self):
+        # Fall: CS1020 1 x CS1026 2; CS2209 1, CS2210 2, CS2211 2, CS2212 1,
+        # CS2214 1 (CS2208 has no real times). Winter: every Year 2 core course
+        # has one real section.
+        self.assertEqual(flexibility(self.fall, self.fall_assignment, 1)[1], 2)
+        self.assertEqual(flexibility(self.fall, self.fall_assignment, 2)[1], 4)
+        self.assertEqual(flexibility(self.winter, self.winter_assignment, 1)[1], 2)
+        self.assertEqual(flexibility(self.winter, self.winter_assignment, 2), (0, 1))
 
     def test_same_seed_gives_identical_reference(self):
         instance, assignment = reference_instance(self.course_data, WINTER, 1000)
