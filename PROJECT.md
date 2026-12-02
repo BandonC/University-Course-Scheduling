@@ -388,8 +388,8 @@ Check each pair in this order: same section, then shared instructor, then H2 str
 |---|---|---|---|
 | E1 | Solver comparison: A, B, C | Planted, test split | Nodes, backtracks, runtime, statuses |
 | E2 | Real terms | Base Fall and Winter | Same as E1 |
-| E3 | Preference improvement | Solver C results from E1 and E2, then hill climbing | Penalty before and after, with S1 to S4 breakdown |
-| E4 | Student flexibility | Results of E2 and E3 | Year 1 and Year 2 flexibility per term |
+| E3 | Preference improvement | Base Fall and Winter and the planted instances of the chosen split: E3 runs its own Solver C start, then hill climbing. Restart 0 starts from the same Solver C timetable that E1 and E2 produce | Penalty before and after, with S1 to S4 breakdown |
+| E4 | Student flexibility | Reruns E2 and E3, because the CSVs don't store timetables | Year 1 and Year 2 flexibility per term |
 | E5 | Failure analysis | Congested, all levels | Share resolved (`SOLVED` or `INFEASIBLE`) within limits, median nodes, and the level where each solver starts hitting `LIMIT` |
 | E6 | Western reference | Reference | Validator violations, penalty and flexibility of the real timetable, compared with our Solver C plus hill climbing result on the same structure |
 
@@ -438,7 +438,7 @@ src/reference.py      # Western's real timetable as an assignment
 src/experiments.py    # runs E1 to E6, writes CSVs
 src/plots.py          # matplotlib figures from CSVs
 tests/                # unittest test modules, one per src module
-results/              # CSVs and figures
+results/              # result CSVs only; figures go to report/figures/
 docs/                 # progress.md, decision log, meeting notes, contribution log
 report/               # report source and figures
 ```
@@ -576,7 +576,7 @@ class SolverResult:
 | `validator` | `validate(instance, assignment) -> list[Violation]` (fields `rule, blocks, detail`) |
 | `metrics` | `flexibility(instance, assignment, year) -> tuple[int, int]` (clash-free, total) |
 | `reference` | `reference_instance(course_data, term, seed) -> tuple[Instance, Assignment]` |
-| `experiments` | CLI: `python -m src.experiments --experiment E1 --split test --out results/` |
+| `experiments` | CLI: `python -m src.experiments --experiment E1 --split test --out results/`. `--split` is required for every experiment, even E2 and E6, which always use seed 1000. Optional: `--seeds N` runs only the first N seeds of the split (practice runs only, never for reported results); `--data PATH` reads a different course data file (default `data/western_courses.json`) |
 | `plots` | CLI: `python -m src.plots --results results/ --out report/figures/` |
 
 ### 12.5 Environment and standards
@@ -660,7 +660,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
 1. **Step checks:** whenever a step is marked `done` in `docs/progress.md`, pull `main` on a fresh clone, run `python -m unittest discover -s tests`, and confirm each "Done when" item has a passing test. Mark the step `verified`, or reopen it with a note (section 13.6).
 2. **Data spot check:** compare 10 courses in `data/western_courses.json` against the offerings sheet and the tables in section 3: sections, block shapes and real times. Record the result in the decision log.
 3. **Timing check:** once R2.6 is done, run E1 on 10 development seeds and estimate the full test-split runtime. Record the estimate in the decision log.
-4. **Full runs:** after every R1 and R2 code step is `verified`, run E1 to E6 on the test split. *Done when:* all CSVs are in `results/`, every row has a git commit, and every row reports zero validator violations.
+4. **Full runs:** after every R1 and R2 code step is `verified`, run E1 to E6 on the test split. Never pass `--seeds`, so the whole test split runs. *Done when:* all CSVs are in `results/`, every row has a git commit, and every row reports zero validator violations except E6's Western reference rows, where the Winter row is expected to report the CS2209/CS2211 H2 violation. Then tag the results commit (`git tag final-results`).
 5. **Sanity checks:**
    - Solver C rarely uses more nodes than Solver A.
    - Hill climbing never raises a penalty.
@@ -675,7 +675,7 @@ Each role writes the report subsection for its own work. Steps are listed in bui
 1. **Repository skeleton:**
    - folders as in section 12.1;
    - a `tests/` package;
-   - a `.gitignore` covering the instructor ID mapping, the offerings spreadsheet and `.env`;
+   - a `.gitignore` covering the instructor ID mapping, the offerings spreadsheet, `.env` and the `practice/` output folder;
    - a `README.md` stub.
    *Done when:* `python -m unittest discover -s tests` runs.
 2. **Report skeleton:** the outline in section 14, with the owning role for each subsection.
