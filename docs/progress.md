@@ -39,6 +39,6 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R4.1 | Repository skeleton | done | Provided in the starter repo |
 | R4.2 | Report skeleton | todo | |
 | R4.3 | `docs/` logs | todo | Ongoing |
-| R4.4 | `README.md` | todo | |
+| R4.4 | `README.md` | done | Every command checked on a fresh clone (commit fc89d7a, Python 3.14.0, Black 26.10.1, matplotlib 3.11.2): tests pass, Black clean, practice run of E1 to E6 on dev seeds 0 and 1 and the figures complete. Practice outputs go to `practice/`, now in .gitignore |
 | R4.5 | Reproducibility appendix | todo | |
 | R4.6 | Final report | todo | |
