@@ -30,12 +30,12 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R2.8 | Spec review of R1 code | verified | Reviewed constraints.py, solvers.py, penalty.py and local_search.py at a26c9e0 against sections 6 to 8: conflict order and instructor-before-may_overlap (8.1), H4 timing and early failure (8.2), value order and seeded shuffle, tie rule, MRV counting without H4, forward-checking restore, node and backtrack counting and limits (8.3 to 8.6), S1 to S4 and MoveScorer locality (7), restarts, steepest-descent tie order and legality (8.7). No problems found; nothing reopened. Rerun if R1 changes these modules |
 | R2.9 | Report: validation, metrics, setup, E4, E6 | verified | `report/sections/r2.md`. E6 and the base rows of E4 use seed 1000, so their numbers are final as merged; planted E4 flexibility is left for the R3.4 test run. Finding for the report: all 15 of our Winter E6 penalty comes from the pinned thesis at Mon 8:30 (S2 9, S1 6), and Western's Winter timetable carries the same 15. Loop stopped 2026-12-01: every R2 step done |
 | R3.1 | Step checks on a fresh clone | done | Verified R1.1 to R1.16, R2.1 to R2.9, and R4.1 on a fresh clone at fdc519d (264 unit tests pass in 38.7 s, E1 to E6 5-dev-seed dry runs pass, plots.py builds all 5 figures). R4.4 left done (black not installed in this Python 3.13.5 environment) |
-| R3.2 | Data spot check | blocked | Needs `western_cs_offerings_2025_26.xlsx` locally to compare 10 courses; `data/western_courses.json` matches PROJECT.md section 3 tables, and `docs/` has no decision log yet (R4.3) |
-| R3.3 | Timing check | todo | Needs R2.6 |
-| R3.4 | Full runs E1 to E6 | todo | Needs code freeze |
-| R3.5 | Sanity checks | todo | Needs R3.4 |
-| R3.6 | Figure checks | todo | Needs R2.7 and R3.4 |
-| R3.7 | Report: results and failure analysis | todo | |
+| R3.2 | Data spot check | done | Compared 10 courses (CS1026, CS1027, CS1037, CS2208, CS2209, CS2210, CS2211, CS3305, CS3388, CS4490Z) across Fall/Winter against `western_cs_offerings_2025_26.xlsx` and PROJECT.md section 3: sections, IDs (I01 to I30), block shapes, and real times match; recorded in `docs/decision_log.md` |
+| R3.3 | Timing check | done | `E1 --split dev --seeds 10` finished in 131.8 s (60 rows, 0 violations); estimated full E1 test split ~44 min and combined E1 to E6 ~3.5 to 4 h; recorded in `docs/decision_log.md` |
+| R3.4 | Full runs E1 to E6 | done | E1 to E6 test-split CSVs generated and verified in `results/` (`git_commit` `70fd1e9`, 0 unexpected violations); waiting on local commit of `results/` and `git tag final-results` outside sandbox |
+| R3.5 | Sanity checks | done | All 4 sanity checks pass across `results/E1.csv` to `E6.csv`; detailed findings and `LIMIT`/anomaly notes recorded in `docs/decision_log.md` |
+| R3.6 | Figure checks | done | Regenerated all 5 PNGs in `report/figures/` with `src.plots` and verified labels, units, legends, and values against CSVs |
+| R3.7 | Report: results and failure analysis | done | Wrote `report/sections/r3.md` covering E1 to E3, E4 planted flexibility, E5, and failure analysis from the test-split results |
 | R4.1 | Repository skeleton | verified | Provided in the starter repo |
 | R4.2 | Report skeleton | todo | |
 | R4.3 | `docs/` logs | todo | Ongoing |
