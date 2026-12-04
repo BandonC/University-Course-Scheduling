@@ -1,0 +1,7 @@
+experiment,instance_id,family,term,seed,split,congestion_level,n_courses,n_blocks,n_instructors,planted_feasible,solver,status,nodes,backtracks,runtime_ms,penalty_initial,penalty_final,s1,s2,s3,s4,flex_y1,flex_y2,validator_violations,git_commit
+E2,base-F25-1000,base,Fall 2025,1000,none,,25,65,20,,basic,SOLVED,353,288,5.437,,,,,,,2/4,32/64,0,70fd1e9
+E2,base-F25-1000,base,Fall 2025,1000,none,,25,65,20,,mrv,SOLVED,65,0,77.66,,,,,,,2/4,2/64,0,70fd1e9
+E2,base-F25-1000,base,Fall 2025,1000,none,,25,65,20,,mrv_fc,SOLVED,65,0,4.66,,,,,,,2/4,2/64,0,70fd1e9
+E2,base-W26-1000,base,Winter 2026,1000,none,,26,64,21,,basic,LIMIT,1000000,999938,7938.904,,,,,,,,,,70fd1e9
+E2,base-W26-1000,base,Winter 2026,1000,none,,26,64,21,,mrv,SOLVED,147,83,113.436,,,,,,,4/4,2/64,0,70fd1e9
+E2,base-W26-1000,base,Winter 2026,1000,none,,26,64,21,,mrv_fc,SOLVED,147,83,5.395,,,,,,,4/4,2/64,0,70fd1e9

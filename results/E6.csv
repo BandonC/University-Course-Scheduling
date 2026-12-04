@@ -1,0 +1,5 @@
+experiment,instance_id,family,term,seed,split,congestion_level,n_courses,n_blocks,n_instructors,planted_feasible,solver,status,nodes,backtracks,runtime_ms,penalty_initial,penalty_final,s1,s2,s3,s4,flex_y1,flex_y2,validator_violations,git_commit
+E6,reference-F25-1000,reference,Fall 2025,1000,none,,20,41,18,,western,,,,,,45,12,27,0,6,2/2,4/4,0,70fd1e9
+E6,reference-F25-1000,reference,Fall 2025,1000,none,,20,41,18,,hill_climb,SOLVED,,,2418.045,180,0,0,0,0,0,2/2,2/4,0,70fd1e9
+E6,reference-W26-1000,reference,Winter 2026,1000,none,,23,44,19,,western,,,,,,27,14,9,2,2,2/2,0/1,1,70fd1e9
+E6,reference-W26-1000,reference,Winter 2026,1000,none,,23,44,19,,hill_climb,SOLVED,,,2000.589,187,15,6,9,0,0,2/2,1/1,0,70fd1e9
