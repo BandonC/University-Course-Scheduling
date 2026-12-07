@@ -1,0 +1,355 @@
+% Final report, IEEE conference format. Compile from this folder:
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+% or upload main.tex, references.bib and figures/ to Overleaf.
+%
+% Section sources (owning role in brackets):
+%   Introduction            PROJECT.md section 1 [R4]
+%   Related Work            [R4]
+%   Methods                 report/sections/r1.md [R1], r2.md validation and setup [R2]
+%   Experimental Results    report/sections/r3.md [R3], r2.md E4 and E6 [R2]
+%   Conclusion, Discussion  PROJECT.md section 14 limitations [R4]
+%   Reproducibility         PROJECT.md section 14 checklist, README, results CSVs [R4]
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Constraint Satisfaction and Local Search for University Lecture Timetabling: A Case Study on Western's Computer Science Program}
+
+\author{\IEEEauthorblockN{CS3346A Group 25}
+\IEEEauthorblockA{Department of Computer Science, Western University\\
+London, Ontario, Canada}}
+
+\maketitle
+
+\begin{abstract}
+University course timetabling asks when every lecture should meet so that no instructor, student cohort or program rule is violated. We model the lecture timetable of Western University's Honours Specialization in Computer Science, all four years in Fall 2025 and Winter 2026, as a constraint satisfaction problem (CSP) built from the real 2025-26 course offerings: 65 and 64 lecture blocks, 20 and 21 anonymized instructors, and six hard constraints covering instructor clashes, cohort clashes, same-day blocks, option-group availability, thesis protection and a full-year pin. We compare chronological backtracking, backtracking with the minimum-remaining-values (MRV) heuristic, and MRV with forward checking, then improve valid timetables against four soft preferences with steepest-descent hill climbing and random restarts. An independent validator checks every timetable. On 400 held-out instances with a guaranteed solution, MRV with forward checking used 64.6\% fewer median search nodes than basic backtracking, solved 399 instances against 266, and ran in under 5\,ms at the median. Hill climbing removed every preference violation on all Fall instances and on 179 of 199 planted Winter instances, where the remainder is forced by the full-year pin. Under increasing congestion the heuristic solvers resolved at least 94\% of runs at every level. Applied to Western's real timetable, the validator finds exactly one hard-constraint violation: a Year 2 overlap between CS2209 and CS2211 in Winter 2026.
+\end{abstract}
+
+\begin{IEEEkeywords}
+constraint satisfaction, course timetabling, backtracking search, forward checking, minimum remaining values, hill climbing
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+
+Every term, a university department must decide when each of its lectures meets. A poor timetable has real costs: a student cannot take two required courses that overlap, an instructor cannot teach two classes at once, and a fourth-year student may be unable to fit electives around a thesis meeting. Even very simple versions of timetabling are NP-complete~\cite{even1976complexity}, so the way the search for a timetable is organised matters as much as the rules it must obey.
+
+This project builds weekly lecture timetables for Western's Honours Specialization in Computer Science, Years 1 to 4, for Fall 2025 and Winter 2026. Scheduling is treated as a CSP, the formulation covered in Week 4 of the course (Constraint Satisfaction and Local Search)~\cite{russell2021aima}. The program decides when every lecture block meets so that no hard rule is broken, then improves the timetable to satisfy preferences. The timetable is built from program requirements; Western's real 2025-26 lecture times are never given to the solvers and are used only as a reference to compare against. We ask four research questions:
+
+\begin{enumerate}
+\item[RQ1.] How much do MRV, and MRV plus forward checking, reduce search effort compared with basic backtracking?
+\item[RQ2.] How much does hill climbing reduce the preference penalty once a valid timetable exists?
+\item[RQ3.] How do the solvers behave as the problem gets more congested, with fewer timeslots or busier instructors?
+\item[RQ4.] How does our timetable compare with Western's real 2025-26 timetable on the same rules and preferences?
+\end{enumerate}
+
+Our contributions are a dataset of the program's 2025-26 lecture offerings with anonymized instructors; a CSP model with cohort streams, an option-group rule and a full-year pin; three complete solvers that share one value order and one node-counting rule, so that differences between them come only from variable ordering and propagation; a hill climber for soft preferences; and an evaluation on 400 planted and 700 congested held-out instances per solver, in which every timetable is checked by a validator that shares no code with the solvers.
+
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:methods} describes the data, model, algorithms and evaluation, Section~\ref{sec:results} presents the results, and Section~\ref{sec:conclusion} discusses findings, limitations and future work. A reproducibility appendix follows the references.
+
+%======================================================================
+\section{Related Work}\label{sec:related}
+
+\subsection{Constraint Satisfaction}
+A CSP consists of a set of variables, a domain of values for each variable, and constraints that restrict which combinations of values may be assigned together~\cite{russell2021aima}. Backtracking search assigns one variable at a time and undoes the most recent assignment when no consistent value remains. Its cost depends strongly on the order in which variables are chosen and on how early inconsistencies are detected~\cite{russell2021aima}.
+
+Haralick and Elliott~\cite{haralick1980increasing} studied two principles for improving backtracking: first try the places most likely to fail, and remember what has been done to avoid repeating the same mistake. The first principle underlies the most-constrained-variable or minimum-remaining-values (MRV) heuristic. The second underlies forward checking, which removes values that conflict with each new assignment from the domains of unassigned variables, so that a dead end is detected before the search descends into it. In their experiments forward checking outperformed standard backtracking and several other lookahead schemes~\cite{haralick1980increasing}.
+
+Gomes et al.~\cite{gomes2000heavy} showed that runtimes of backtracking procedures on satisfiability and CSP instances are often heavy-tailed: most runs finish quickly, but a few take orders of magnitude longer, typically because an early wrong choice is discovered only deep in the search. They showed that rapid randomized restarts remove this behaviour. Our fixed-order baseline shows the same effect (Section~\ref{sec:e1}).
+
+\subsection{Local Search}
+Local search starts from a complete assignment and repeatedly moves to a better neighbouring assignment. Minton et al.~\cite{minton1992minimizing} showed that a simple repair method guided by the min-conflicts heuristic solves large constraint satisfaction and scheduling problems, and Russell and Norvig~\cite{russell2021aima} present hill climbing with random restarts as the standard way to escape local optima. We use local search differently from min-conflicts: a complete solver first finds a timetable that satisfies every hard constraint, and hill climbing then moves only between valid timetables to reduce a penalty for broken preferences.
+
+\subsection{Automated Timetabling}
+Schaerf~\cite{schaerf1999survey} surveys the formulations of school, course and examination timetabling and the techniques used to solve them, from graph colouring and integer programming to constraint-based and local search methods. Burke and Petrovic~\cite{burke2002recent} review heuristic and evolutionary timetabling algorithms and argue for methods that work at a higher level of generality, such as case-based reasoning and hyper-heuristics. The second International Timetabling Competition (ITC 2007)~\cite{mccollum2010setting} introduced benchmark instances built from real-world models, including a curriculum-based course timetabling track in which groups of courses that share students must not overlap.
+
+Our streams play the role of curricula in that track. Our setting differs in that lectures keep their real multi-hour block shapes, the model includes an option-group rule and a full-year pin taken from the real program, and the result can be compared directly with the timetable the department actually used. Our aim is not to compete with timetabling benchmarks but to measure, under controlled counting, how much the textbook CSP techniques help on a real departmental problem.
+
+%======================================================================
+\section{Methods}\label{sec:methods}
+
+\subsection{Data}
+The course data is read from a JSON file converted from Western's 2025-26 Computer Science course offerings and the Academic Calendar. It covers the core courses of each year, the Year 1 option group (CS1027 or CS1037) and every other 3000- and 4000-level CS course in the offerings as an elective. CS3319, CS4402, CS4475 and CS4478 are excluded because they have no regular lecture times, and CS4470Y and CS4480Y because they are minor-only. Instructors appear only as anonymized IDs I01 to I30. A spot check of 10 courses against the offerings sheet found no mismatches in sections, instructors, block shapes or real times. The loader rejects malformed data, such as duplicate course codes, unknown courses in option groups, block lengths over 3 hours or real times that do not match a course's block shape, with an error.
+
+\subsection{Building a Term}
+Each term is built as one instance:
+\begin{itemize}
+\item \emph{Sections:} 1000- and 2000-level courses get two sections and 3000- and 4000-level courses one. Sections take the instructors of the first two listed real sections, or the single listed instructor for both; a co-taught section keeps every listed instructor.
+\item \emph{Blocks:} each section has one lecture block per entry in its course's real block shape, most often a 2-hour block plus a 1-hour block. Seven courses without listed times use this default 2h + 1h shape.
+\item \emph{Priorities:} core courses, including the CS4490Z thesis, have priority 3, option courses 2 and electives 1.
+\item \emph{Streams:} Y1-A and Y1-B hold sections 1 and 2 of each Year 1 core course, Y2-A and Y2-B the same for Year 2, Y3 the Year 3 core offered that term and Y4 the thesis. Section 1 of each option course belongs to Y1-A's option group and section 2 to Y1-B's. Electives belong to no stream.
+\item \emph{Allowed overlaps:} three prerequisite pairs (CS1026 and CS1027, CS2210 and CS2212, CS2211 and CS2212) may overlap, since no student takes both in one term.
+\end{itemize}
+Base Fall has 25 courses, 65 blocks and 20 instructors; base Winter has 26 courses, 64 blocks and 21 instructors.
+
+\subsection{Time Grid and Domains}
+A block may start on any weekday at 8:30, 9:30 and so on up to 5:30 p.m., provided it ends by 6:30 p.m. Three-hour blocks may also start at 7:00 p.m. On the full grid a 1-hour block has 50 values, a 2-hour block 45 and a 3-hour block 45. Two blocks overlap when they are on the same day and their intervals intersect; back-to-back blocks do not overlap.
+
+\subsection{CSP Formulation}
+Each lecture block is a variable and its domain is its set of placements. A timetable is valid when it satisfies the hard constraints in Table~\ref{tab:hard}.
+
+\begin{table}[t]
+\caption{Hard Constraints}\label{tab:hard}
+\centering\footnotesize
+\begin{tabular}{@{}l p{0.82\columnwidth}@{}}
+\toprule
+ID & Rule \\
+\midrule
+H1 & Two blocks that share an instructor cannot overlap. \\
+H2 & Blocks of different core courses in one stream cannot overlap, unless the pair may overlap. \\
+H3 & Two blocks of the same section cannot be on the same day. \\
+H4 & In each stream with an option group, at least one option section has every block clear of every core block of the stream, ignoring core courses it may overlap. \\
+H5 & No 4000-level elective block may overlap the CS4490Z block. \\
+H6 & In Winter, CS4490Z keeps its Fall placement. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+H1, H2, H3 and H5 involve pairs of blocks, so they are precomputed once as a conflict list. Each pair is checked in a fixed order: same section (must be on different days), then a shared instructor, then the stream rule, then the thesis rule (each must not overlap). The instructor check comes before the allowed-overlap exemption, so a prerequisite pair taught by the same person still cannot overlap. H4 involves many blocks at once and is checked separately as soon as a stream's core and option blocks are all placed; it fails early once every option section is placed and already clashes. H6 is enforced by giving the pinned block a single-value domain.
+
+\subsection{Solvers}
+All three solvers are depth-first backtracking searches that share the value order (Monday to Friday, earliest start first, evening values last), the consistency check against the conflict list, the H4 check and the counting rules, so differences between them come only from variable ordering and propagation.
+\begin{itemize}
+\item \emph{Solver A, basic backtracking,} assigns blocks in a fixed (course, section, block index) order.
+\item \emph{Solver B, MRV,} picks the unassigned block with the fewest values consistent with the current assignment. Ties go to higher priority, then the longer block, then the block with more conflict-list neighbours, then (course, section, block index).
+\item \emph{Solver C, MRV with forward checking,} keeps a current domain for every unassigned block. After each assignment it removes clashing values from unassigned neighbours, undoes the assignment if any domain empties, and restores exactly the removed values on backtracking. It picks the block with the smallest current domain, using Solver B's tie rule.
+\end{itemize}
+
+A node is any value that passes the pairwise consistency check and is assigned, including values that the H4 check or forward checking then rejects immediately. A backtrack is one undo of an assignment. Each run stops at 1,000,000 nodes or 10 seconds and ends as \texttt{SOLVED}, \texttt{INFEASIBLE} (the search space was exhausted, a proof that no timetable exists) or \texttt{LIMIT}. Node and backtrack counts are deterministic for a given instance.
+
+\subsection{Preferences and Hill Climbing}
+Preferences never make a timetable invalid; each broken preference adds to a penalty, and lower is better (Table~\ref{tab:soft}). The disliked cells in S1 are generated from the instance seed: each instructor dislikes between one and three one-hour daytime cells.
+
+\begin{table}[t]
+\caption{Soft Constraints ($p$ Is the Block's Priority)}\label{tab:soft}
+\centering\footnotesize
+\begin{tabular}{@{}l p{0.56\columnwidth} l@{}}
+\toprule
+ID & Preference broken & Penalty \\
+\midrule
+S1 & Block covers a one-hour cell its instructor dislikes & $2p$ per cell \\
+S2 & Core block starts at 8:30 & $3p$ per block \\
+S3 & Two blocks of one section on adjacent weekdays & $2p$ per pair \\
+S4 & Gap over 2 hours between consecutive core blocks of a stream on one day & 1 per gap \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hill climbing improves a valid timetable from Solver C by steepest descent. A move relocates one block to another value in its domain and is legal only if the conflict list and the H4 check still hold, so the climber never leaves the space of valid timetables. Each step evaluates every legal move and takes the one with the largest penalty decrease, breaking ties by (course, section, block index, value order), and stops when no move lowers the penalty. There are 10 restarts: restart 0 starts from Solver C with the normal value order, and restart $r$ from Solver C with the value order shuffled by seed $1000s + r$ for instance seed $s$. The best final timetable is kept. Each move is scored by its change in penalty rather than by rescoring the whole timetable: moving one block changes only its own S1 and S2 terms, the S3 pairs within its section and S4 for its streams on the old and new day. Tests confirm that this change equals the difference of two full scores.
+
+\subsection{Independent Validation}
+Every timetable produced is checked by a validator that re-derives H1 to H6, completeness and domain membership from the instance data alone. It imports nothing from the project except the shared dataclasses: not the conflict list, the solvers, the H4 helper or the instance builder. A test fails if this changes, so a bug in how the solvers build or use the conflict list cannot hide itself. Each rule has a hand-built timetable that breaks only that rule, and an allowed-overlap pair that shares an instructor still fails H1.
+
+\subsection{Instance Families}
+\begin{itemize}
+\item \emph{Base:} the two real terms. The seed only generates disliked cells.
+\item \emph{Planted:} keeps every core and option course and each elective with probability 0.7, builds a random hidden timetable that satisfies H2 to H6, then reassigns instructors so that each teaches the same number of sections as in the base term and none has overlapping blocks. The hidden timetable is discarded, but it guarantees that a solution exists.
+\item \emph{Congested:} the base term with one dimension tightened. Either 10, 8, 7 or 5 of the 10 daytime start times are kept (the evening start is never removed), or the instructor count is cut by 0\%, 20\% or 40\% by repeatedly merging two random instructors. These instances may be infeasible.
+\item \emph{Reference:} Western's real timetable, using only courses with real lecture times, their real sections (at most two) and real instructors, with each section's real blocks as the assignment. A Year 1 or Year 2 core course with one real section belongs to both streams of its year.
+\end{itemize}
+
+\subsection{Experimental Setup}
+Table~\ref{tab:exps} lists the experiments. Development seeds 0 to 99 were used for building and checking the code. All reported results use the test split: planted seeds 1000 to 1199 and congested seeds 1000 to 1049 at each level; base and reference instances use seed 1000. Fall is solved before Winter for each instance, and Winter's thesis is pinned to the Fall Solver C placement for the same family, seed and level, or to Western's real Monday 8:30 slot if Fall did not solve. Every solver run is repeated three times: the median runtime is reported, and repeats that finish without a limit must agree on nodes and backtracks. Hill climbing uses 10 restarts and runs once per instance, only when Solver C solves it. Flexibility counts, for Years 1 and 2, how many ways a student could pick one section of every core course with no two chosen sections overlapping; the streams guarantee at least 2. The success target set in the proposal is that Solver C uses at least 20\% fewer median nodes than Solver A across all planted test runs, with zero validator failures.
+
+\begin{table}[t]
+\caption{Experiments}\label{tab:exps}
+\centering\footnotesize
+\begin{tabular}{@{}l l p{0.42\columnwidth}@{}}
+\toprule
+ID & Question & Instances \\
+\midrule
+E1 & Solver comparison & Planted, 200 seeds per term \\
+E2 & Real terms & Base Fall and Winter \\
+E3 & Preference improvement & Solver C results on base and planted \\
+E4 & Student flexibility & Results of E2 and E3 \\
+E5 & Congestion & 50 seeds per level and term \\
+E6 & Western reference & Reference Fall and Winter \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Experimental Results}\label{sec:results}
+
+All test-split runs used the code at commit \texttt{70fd1e9}. Every timetable returned by a solver or by hill climbing across all six experiments had zero validator violations.
+
+\subsection{E1: Solver Comparison on Planted Instances}\label{sec:e1}
+E1 ran all 200 test seeds in both terms (400 instances; no seed was skipped by the generator). Table~\ref{tab:e1} and Fig.~\ref{fig:e1} summarize the results. Across both terms the median node count fell from 393 for Solver A to 139 for Solvers B and C, a 64.6\% reduction that clears the 20\% target. Most of this margin comes from Winter, where Solver A reached the node limit on 134 of 200 instances and those runs count at 1,000,000 nodes. On Fall alone, where all three solvers solved every instance, the median fell from 351 to 142.5 nodes, a 59.4\% reduction.
+
+\begin{table}[t]
+\caption{E1: Planted Test Instances (Medians)}\label{tab:e1}
+\centering\footnotesize
+\begin{tabular}{@{}l l r r r r@{}}
+\toprule
+Term & Solver & Solved & Limit & Nodes & ms \\
+\midrule
+Fall & A & 200 & 0 & 351 & 5.38 \\
+Fall & B & 200 & 0 & 142.5 & 76.60 \\
+Fall & C & 200 & 0 & 142.5 & 4.93 \\
+Winter & A & 66 & 134 & 1,000,000 & 7,917.51 \\
+Winter & B & 199 & 1 & 102.5 & 81.31 \\
+Winter & C & 199 & 1 & 102.5 & 4.43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{e1_nodes.png}
+\caption{E1: search nodes per solver on the 400 planted test instances (log scale). Winter runs of Solver A that hit the limit sit at 1,000,000.}
+\label{fig:e1}
+\end{figure*}
+
+\emph{Why Solver A fails in Winter.} Solver A's fixed order assigns every 4000-level elective before CS4490Z. In Winter the thesis is pinned to its Fall slot, and the value order tries early slots for the electives first. An elective placed on the thesis slot breaks H5, but this is discovered only when the thesis is reached at the end of the order, after which the search must undo nearly every assignment. This is the heavy-tailed behaviour described by Gomes et al.~\cite{gomes2000heavy}. MRV avoids it because the pinned thesis has a single-value domain and is chosen first.
+
+\emph{Solvers B and C visit identical search trees.} On all 399 instances solved by both, Solvers B and C reported identical node and backtrack counts. Solver C counts a node before forward checking finds an empty domain, and Solver B selects that same block with zero consistent values at its next step, so both explore the same tree. Forward checking's advantage is speed: by maintaining pruned domains instead of rescanning full domains, Solver C ran about 17 times faster than Solver B (4.62\,ms against 79.19\,ms median across both terms).
+
+One instance, planted-W26-1178, reached the limit under all three solvers, with the thesis pinned to Monday 13:30 from Fall.
+
+\subsection{E2: Real Fall and Winter Terms}
+On base Fall, Solvers B and C found a valid timetable in 65 nodes with zero backtracks, one node per block, while Solver A needed 353 nodes. On base Winter, Solver A reached the limit for the reason above, and Solvers B and C solved it in 147 nodes and 83 backtracks, with Solver C taking 5.40\,ms against 113.44\,ms for Solver B.
+
+\subsection{E3: Preference Improvement}
+Hill climbing ran on both base terms and on the 200 planted test seeds per term, 401 runs in all (planted-W26-1178 was skipped because Solver C did not solve it). The penalty never increased (Table~\ref{tab:e3}, Fig.~\ref{fig:e3}). Every Fall run reached a penalty of 0, as did 179 of 199 planted Winter runs, and S3 and S4 were reduced to 0 on every run. The 20 Winter runs with a residual penalty are all caused by the pinned thesis: 16 scored 9 under S2 because Fall placed CS4490Z at 8:30, and 4 scored 6 under S1 because Fall placed it on a cell its Winter instructor dislikes. The pin cannot move, so no legal move removes these costs.
+
+\begin{table}[t]
+\caption{E3: Penalty Before and After Hill Climbing}\label{tab:e3}
+\centering\footnotesize
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Instances & Runs & Mean before & Mean after & Zero \\
+\midrule
+Base Fall & 1 & 262.00 & 0.00 & 1 \\
+Base Winter & 1 & 244.00 & 0.00 & 1 \\
+Planted Fall & 200 & 266.57 & 0.00 & 200 \\
+Planted Winter & 199 & 259.51 & 0.84 & 179 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{e3_penalty.png}
+\caption{E3: mean penalty before and after hill climbing, with the S1 to S4 breakdown of the final penalty.}
+\label{fig:e3}
+\end{figure}
+
+\subsection{E4: Student Flexibility}
+On the base terms, Solvers B and C give exactly the guaranteed minimum for Year 2 (2 of 64 clash-free choices in both terms), and Solver A gives 32 of 64 in Fall because of its different search order. Hill climbing raises Year 2 flexibility to 9 of 64 in Fall and 6 of 64 in Winter. On the planted hill-climbing runs, the median is 3 of 4 for Year 1 and 6 of 64 for Year 2, and only 23 of 200 Fall and 18 of 199 Winter runs stay at the minimum of 2 of 64. Nothing in the model rewards flexibility; the gains are a side effect of moves away from 8:30 and disliked cells, which incidentally separate section 1 and section 2 blocks.
+
+\subsection{E5: Congestion and Failure Analysis}
+E5 ran 50 test seeds per term at grid levels 10, 8, 7 and 5 and instructor levels 0\%, 20\% and 40\%, giving 100 instances per level per solver. Fig.~\ref{fig:e5} and Table~\ref{tab:e5} show the share resolved within the limits. Every resolved run was \texttt{SOLVED}; no solver proved any congested instance \texttt{INFEASIBLE}.
+
+\begin{table}[t]
+\caption{E5: Runs Resolved Within Limits (Out of 100 per Level)}\label{tab:e5}
+\centering\footnotesize
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Level & A & B & C \\
+\midrule
+grid=10 (same as instr=0) & 50 & 100 & 100 \\
+grid=8 & 53 & 100 & 100 \\
+grid=7 & 55 & 100 & 100 \\
+grid=5 & 55 & 94 & 94 \\
+instr=20 & 63 & 98 & 98 \\
+instr=40 & 65 & 100 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{e5_grid.png}\hfill
+\includegraphics[width=0.48\textwidth]{e5_instructors.png}
+\caption{E5: share of congested runs resolved within the limits as daytime start times are removed (left) and as instructors are merged (right).}
+\label{fig:e5}
+\end{figure*}
+
+\emph{LIMIT thresholds.} Solvers B and C never had more than 10\% of runs end in \texttt{LIMIT} at any level; their highest shares were 6\% at grid=5 and 2\% at instr=20, all in Fall. Solver A crossed the threshold already at the uncongested level, with every Winter run ending in \texttt{LIMIT}.
+
+\emph{Congestion helps Solver A in Winter.} Solver A resolved more Winter runs under heavier congestion (3 of 50 at grid=8, 5 at grid=7 and grid=5, 13 at instr=20 and 15 at instr=40, against 0 at the baseline). Congestion forces Fall's Solver C to place CS4490Z away from the early Monday slots, so Solver A's first 4000-level electives no longer collide with the Winter pin.
+
+\emph{Where MRV loses to a fixed order.} On 75 of 700 E5 instances, mostly in Fall at the tighter levels, Solver C used more nodes than Solver A. At Fall grid=7 the median for Solvers B and C rose to 7,341.5 nodes against 269 for Solver A, and in the 8 Fall cases where MRV reached the limit, Solver A succeeded in at most 353 nodes. With tight domains and no pin, MRV commits early to highly constrained core blocks, and those choices can force deep backtracking through H4 and shared-instructor clashes that the fixed order happens to avoid. Even so, Solver C resolved 692 of 700 E5 runs against 391 for Solver A.
+
+\subsection{E6: Western's Real Timetable}
+Table~\ref{tab:e6} and Fig.~\ref{fig:e6} compare Western's real timetable with ours, which is Solver C followed by hill climbing on the same courses, sections, instructors and Winter pin. Western's Fall timetable satisfies every hard constraint. In Winter, CS2209 and CS2211 both meet Friday 9:30 to 11:30. Each has a single real section, so both belong to both Year 2 streams and the overlap breaks H2. It is the only violation in either term, and it leaves a Winter Year 2 student with no clash-free choice (0 of 1).
+
+\begin{table}[t]
+\caption{E6: Western's Timetable Against Ours}\label{tab:e6}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l r r r r r r l@{}}
+\toprule
+Timetable & Viol. & Total & S1 & S2 & S3 & S4 & Flex Y1, Y2 \\
+\midrule
+Fall, Western & 0 & 45 & 12 & 27 & 0 & 6 & 2/2, 4/4 \\
+Fall, ours & 0 & 0 & 0 & 0 & 0 & 0 & 2/2, 2/4 \\
+Winter, Western & 1 & 27 & 14 & 9 & 2 & 2 & 2/2, 0/1 \\
+Winter, ours & 0 & 15 & 6 & 9 & 0 & 0 & 2/2, 1/1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{e6_reference.png}
+\caption{E6: penalty breakdown (left) and student flexibility (right) of Western's real 2025-26 timetable and ours on the same reference instances.}
+\label{fig:e6}
+\end{figure*}
+
+Our penalty is lower in both terms; hill climbing started from 180 in Fall and 187 in Winter. All 15 points of our Winter penalty come from the thesis pinned at Monday 8:30, an early core start (S2, 9) on a cell its instructor dislikes (S1, 6). Western's Winter timetable has the thesis in the same slot, so 15 of its 27 points have the same cause. Western's Fall timetable is more flexible for Year 2 (4 of 4 against our 2 of 4), because our model guarantees the streams but does not reward choices across them. The disliked cells are generated, so the penalty comparison measures fit to our preference model rather than real instructor satisfaction.
+
+%======================================================================
+\section{Conclusion and Discussion}\label{sec:conclusion}
+
+\emph{Findings.} For RQ1, MRV reduced median search nodes by 64.6\% overall and 59.4\% on Fall, and avoided the catastrophic failures of fixed ordering on Winter instances. Forward checking did not change the node count under our counting rule but made each run about 17 times faster than MRV alone. For RQ2, hill climbing removed every preference violation on all Fall instances, and the residual Winter penalty is forced by the full-year pin. For RQ3, the heuristic solvers resolved at least 94\% of runs at every congestion level, although MRV was not uniformly better than a fixed order on tightly congested Fall instances. For RQ4, our timetables score lower on the preference model, and the validator found one real hard-constraint violation in Western's Winter timetable.
+
+\emph{Lessons.} An ordering artifact, a pinned variable placed last, can dominate a performance comparison, so a baseline needs to be examined and not only measured. The benefit of forward checking depends on what is counted: here it saved time rather than nodes. An independent validator and deterministic seeds made every result checkable.
+
+\emph{Limitations.} Streams simplify how students choose sections. The model covers lecture blocks only, and CS courses only. Instructor preferences are generated, not real. Default block shapes are used for courses whose outlines have no times, and section counts follow the project's rule rather than Western's real counts. Solver A's Winter results depend on where its fixed order places the pinned thesis, so the size of the RQ1 gap partly reflects that choice. No congested run was proved infeasible, so the failure analysis cannot separate infeasible instances from hard ones, and runtimes come from a single machine.
+
+\emph{Future work.} Student flexibility could be added as a preference, rooms and labs could be reintroduced, and stronger propagation or randomized restarts~\cite{gomes2000heavy} could be compared against forward checking. Real instructor preferences would make the penalty comparison with Western's timetable meaningful.
+
+%======================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+%======================================================================
+\appendix
+\section*{Reproducibility Appendix}
+
+\emph{Software.} Python 3.10 or newer, standard library only, plus matplotlib for figures. The final test-split runs used Python 3.13.5 and matplotlib 3.11.2. The README records development with Python 3.14.0, Black 26.10.1 and matplotlib 3.11.2.
+
+\emph{Code and results.} Repository: \url{https://github.com/BandonC/University-Course-Scheduling}. The results CSVs were produced by the code at commit \texttt{70fd1e9}, which every results row records in its \texttt{git\_commit} column, and were committed in \texttt{7d0907d}, tagged \texttt{final-results}.
+
+\emph{Data.} The course data was hand-converted from Western's 2025-26 CS course offerings sheet and checked against the Academic Calendar; the original sheet is not in the repository. The default 2h + 1h block shape is used for CS2208, CS3331, CS3340, CS3342, CS4433, CS4481 and CS4482. All 30 instructors are anonymized as I01 to I30, assigned in alphabetical order of name, and the name-to-ID mapping is not committed.
+
+\emph{Seeds.} Development: 0 to 99. Test: planted 1000 to 1199; congested 1000 to 1049 per level. Base and reference: 1000. All randomness uses \texttt{random.Random(seed)} objects.
+
+\emph{Settings.} Solver limits of 1,000,000 nodes or 10 seconds; 3 repeats per solver run with the median runtime reported; MRV tie rule of priority, block length, conflict-list neighbours, then (course, section, block index); penalty weights 2, 3, 2 and 1 for S1 to S4, multiplied by priority for S1 to S3; 10 hill-climbing restarts with value-order seed $1000s + r$.
+
+\emph{Commands} (from the repository root):
+\begin{itemize}
+\item Tests: \texttt{python -m unittest discover -s tests}
+\item Experiments: \texttt{python -m src.experiments --experiment E1 --split test --out results/}, repeated for E1 to E6
+\item Figures: \texttt{python -m src.plots --results results/ --out report/figures/}
+\end{itemize}
+
+\emph{Known limitations.} See Section~\ref{sec:conclusion}.
+
+\emph{Division of labour.}
+\begin{itemize}
+\item \emph{R1, Search:} data loading, instance generation, constraints, Solvers A to C, preferences, hill climbing and the methods write-up.
+\item \emph{R2, Evaluation:} the independent validator, flexibility metric, reference timetable, experiment runner, figures, spec review of the search code, and the validation, setup, E4 and E6 write-up.
+\item \emph{R3, Testing and results:} step verification on fresh clones, data spot check, timing estimate, full test-split runs, sanity and figure checks, and the results write-up.
+\item \emph{R4, Documentation and report:} repository setup, README, documentation, and the integrated final report, including related work and this appendix.
+\end{itemize}
+
+\end{document}
