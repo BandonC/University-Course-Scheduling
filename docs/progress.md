@@ -37,8 +37,8 @@ Status values and rules are in PROJECT.md section 13.6. Coding sessions update t
 | R3.6 | Figure checks | done | Regenerated all 5 PNGs in `report/figures/` with `src.plots` and verified labels, units, legends, and values against CSVs |
 | R3.7 | Report: results and failure analysis | done | Wrote `report/sections/r3.md` covering E1 to E3, E4 planted flexibility, E5, and failure analysis from the test-split results |
 | R4.1 | Repository skeleton | verified | Provided in the starter repo |
-| R4.2 | Report skeleton | todo | |
-| R4.3 | `docs/` logs | todo | Ongoing |
+| R4.2 | Report skeleton | ready | Superseded by the full report in `report/main.tex` (IEEEtran conference); its header comment maps each section to its source file and owning role. On branch `r4-02-report-skeleton` |
+| R4.3 | `docs/` logs | ready | `docs/decision_log.md` has the team design decisions, `docs/contributions.md` one line per person per day from the git history, and `docs/meeting_notes.md` when the team met and how work was split by day (no detailed minutes were kept). On branch `r4-02-report-skeleton` |
 | R4.4 | `README.md` | done | Every command checked on a fresh clone (commit fc89d7a, Python 3.14.0, Black 26.10.1, matplotlib 3.11.2): tests pass, Black clean, practice run of E1 to E6 on dev seeds 0 and 1 and the figures complete. Practice outputs go to `practice/`, now in .gitignore |
-| R4.5 | Reproducibility appendix | todo | |
-| R4.6 | Final report | todo | |
+| R4.5 | Reproducibility appendix | ready | Appendix after the references in `report/main.tex`: versions, data provenance, seeds, limits, tie rule, weights, restarts, commands, commit `70fd1e9` (results) and tag `final-results` (`7d0907d`), division of labour by role. On branch `r4-02-report-skeleton` |
+| R4.6 | Final report | doing | `report/main.tex` and `report/references.bib` written (8 references, each checked against its publisher or index record). Every number checked against `results/E1.csv` to `E6.csv` on 2026-12-07. Compiled with Tectonic on 2026-12-07: 8 pages, body to page 7, no unresolved citations. Left: team proofread, submission |
